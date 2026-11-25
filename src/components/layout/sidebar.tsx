@@ -57,24 +57,18 @@ function SidebarNavItemContent({
     <span
       data-nav-pending={pending ? "true" : undefined}
       className={`group relative flex items-center w-full ${
-        collapsed ? "justify-center px-2" : "px-3 gap-2.5"
-      } py-2 rounded-[10px] text-[13px] font-medium transition-all ${
+        collapsed ? "justify-center px-2" : "px-3.5 gap-3"
+      } py-2.5 rounded-xl text-[13.5px] transition-all duration-150 ${
         isHighlighted
-          ? "bg-accent/10 text-foreground dark:bg-gradient-to-r dark:from-accent/25 dark:to-accent/10 dark:text-white ring-1 ring-accent/25 dark:ring-accent/35 font-semibold shadow-2xs"
-          : "text-foreground-muted hover:text-foreground hover:bg-surface-muted"
+          ? "bg-[#EDE3FF] text-[#21152F] dark:bg-[#231A36] dark:text-[#F7F2FF] font-semibold ring-1 ring-[#713AC7]/20 dark:ring-[#B788FF]/30 shadow-[0_4px_14px_-6px_rgba(113,58,199,0.28)]"
+          : "text-foreground-muted font-medium hover:text-foreground hover:bg-surface-muted/75"
       }`}
     >
-      {isHighlighted && !collapsed && (
-        <span
-          aria-hidden="true"
-          className={`w-1 h-4 rounded-full shrink-0 bg-accent ${
-            pending ? "animate-pulse" : ""
-          }`}
-        />
-      )}
       <Icon
-        className={`w-4 h-4 shrink-0 ${
-          isHighlighted ? "text-accent dark:text-[#B9A4FF]" : ""
+        className={`w-[17px] h-[17px] shrink-0 transition-colors ${
+          isHighlighted
+            ? "text-[#713AC7] dark:text-[#D5B8FF]"
+            : "text-foreground-muted group-hover:text-foreground"
         }`}
         aria-hidden="true"
       />
@@ -127,7 +121,7 @@ export function Sidebar({
     activeRole === "manager";
 
   const tenantMainItems = [
-    { href: "/dashboard", label: "Visão Geral", icon: LayoutDashboard },
+    { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard },
     { href: "/dashboard/membros", label: "Membros", icon: Users },
     ...(canViewAudit
       ? [{ href: "/dashboard/atividades", label: "Atividades", icon: Activity }]
@@ -180,7 +174,7 @@ export function Sidebar({
       prefetch={false}
       aria-current={isActive ? "page" : undefined}
       title={collapsed ? label : undefined}
-      className="block rounded-[10px]"
+      className="block rounded-xl"
     >
       <SidebarNavItemContent
         label={label}
@@ -194,23 +188,28 @@ export function Sidebar({
   return (
     <aside
       aria-label="Navegação principal"
-      className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r border-surface-border bg-surface-sidebar select-none transition-[width] duration-200 overscroll-contain ${
-        collapsed ? "lg:w-[68px]" : "lg:w-[244px]"
+      className={`relative hidden lg:flex lg:flex-col lg:shrink-0 border-r border-surface-border bg-surface-sidebar select-none transition-[width] duration-200 overscroll-contain overflow-hidden ${
+        collapsed ? "lg:w-[72px]" : "lg:w-[252px]"
       }`}
     >
-      {/* Topo da barra lateral: Logotipo oficial DevEssent + toggle colapsar */}
+      {/* Topo da barra lateral: Logotipo oficial imutável + subtítulo PLATFORM + recolher */}
       <div
-        className={`h-14 border-b border-surface-border flex items-center ${
+        className={`relative z-10 h-16 border-b border-surface-border/75 flex items-center ${
           collapsed ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
         <Link
           href={contextMode === "platform" ? "/admin" : "/dashboard"}
           prefetch={false}
-          className="min-w-0 inline-flex items-center"
-          aria-label="DevEssent"
+          className="min-w-0 inline-flex flex-col items-start gap-0.5"
+          aria-label="DevEssent Platform"
         >
           <BrandLogo compact={collapsed} size="md" />
+          {!collapsed && (
+            <span className="pl-[31px] text-[9.5px] font-medium uppercase tracking-[0.28em] text-foreground-muted leading-none">
+              PLATFORM
+            </span>
+          )}
         </Link>
 
         {onToggleCollapse && !collapsed && (
@@ -226,38 +225,12 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Bloco compacto de Tenant Ativo na sidebar */}
-      {!collapsed && contextMode === "tenant" && activeTenant && activeBrand && (
-        <div className="px-3 pt-3.5 pb-1">
-          <Link
-            href="/dashboard"
-            prefetch={false}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-surface-border bg-surface/80 hover:bg-surface transition-colors"
-          >
-            <span
-              className="w-7 h-7 rounded-lg flex items-center justify-center font-mono text-[10px] font-bold text-white shrink-0"
-              style={{ backgroundColor: activeBrand.fillLight }}
-            >
-              {activeBrand.monogram}
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-foreground-muted leading-none">
-                Unidade Ativa
-              </p>
-              <p className="text-xs font-semibold text-foreground truncate mt-0.5">
-                {activeTenant.name}
-              </p>
-            </div>
-          </Link>
-        </div>
-      )}
-
       {/* Navegação agrupada por módulos reais existentes */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-6">
+      <div className="relative z-10 flex-1 overflow-y-auto px-3 py-5 space-y-6">
         {contextMode === "platform" ? (
           <nav aria-label="Menu de governança global" className="space-y-1">
             {!collapsed && (
-              <div className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-muted">
+              <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-foreground-muted/85">
                 Governança SaaS
               </div>
             )}
@@ -274,7 +247,7 @@ export function Sidebar({
           <>
             <nav aria-label="Menu operacional do estabelecimento" className="space-y-1">
               {!collapsed && (
-                <div className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-muted">
+                <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-foreground-muted/85">
                   Operação
                 </div>
               )}
@@ -287,7 +260,7 @@ export function Sidebar({
             {activeTenant && (
               <nav aria-label="Menu comercial Retail" className="space-y-1">
                 {!collapsed && (
-                  <div className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-muted">
+                  <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-foreground-muted/85">
                     Comercial · Retail
                   </div>
                 )}
@@ -306,7 +279,7 @@ export function Sidebar({
             {activeTenant && (
               <nav aria-label="Menu de configurações" className="space-y-1">
                 {!collapsed && (
-                  <div className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-muted">
+                  <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-foreground-muted/85">
                     Configurações
                   </div>
                 )}
@@ -319,9 +292,9 @@ export function Sidebar({
         )}
 
         {user.isPlatformAdmin && (
-          <div className="pt-4 border-t border-surface-border space-y-1">
+          <div className="pt-4 border-t border-surface-border/75 space-y-1">
             {!collapsed && (
-              <div className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-foreground-muted">
+              <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-foreground-muted/85">
                 Administração Técnica
               </div>
             )}
@@ -331,11 +304,11 @@ export function Sidebar({
                 prefetch={false}
                 title={collapsed ? "Área de Trabalho" : undefined}
                 className={`flex items-center ${
-                  collapsed ? "justify-center px-2" : "justify-between px-3"
-                } py-2 rounded-[10px] text-[13px] font-medium text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors`}
+                  collapsed ? "justify-center px-2" : "justify-between px-3.5"
+                } py-2.5 rounded-xl text-[13px] font-medium text-foreground-muted hover:text-foreground hover:bg-surface-muted/75 transition-colors`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Layers className="w-4 h-4 text-accent shrink-0" />
+                <span className="flex items-center gap-3 min-w-0">
+                  <Layers className="w-[17px] h-[17px] text-accent shrink-0" />
                   {!collapsed && <span className="truncate">Área de Trabalho</span>}
                 </span>
                 {!collapsed && <ArrowUpRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
@@ -346,11 +319,11 @@ export function Sidebar({
                 prefetch={false}
                 title={collapsed ? "Console Global" : undefined}
                 className={`flex items-center ${
-                  collapsed ? "justify-center px-2" : "justify-between px-3"
-                } py-2 rounded-[10px] text-[13px] font-semibold text-accent hover:bg-accent/10 transition-colors`}
+                  collapsed ? "justify-center px-2" : "justify-between px-3.5"
+                } py-2.5 rounded-xl text-[13px] font-semibold text-accent hover:bg-accent/10 transition-colors`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Shield className="w-4 h-4 shrink-0" />
+                <span className="flex items-center gap-3 min-w-0">
+                  <Shield className="w-[17px] h-[17px] shrink-0" />
                   {!collapsed && <span className="truncate">Console Global</span>}
                 </span>
                 {!collapsed && <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />}
@@ -360,8 +333,30 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Rodapé enxuto */}
-      <div className="p-2.5 border-t border-surface-border">
+      {/* Assinatura atmosférica discreta no rodapé da Sidebar (Refs 06 & 07) */}
+      {!collapsed && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 overflow-hidden z-0"
+        >
+          <div className="absolute -bottom-16 -left-10 w-64 h-44 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(113,58,199,0.16)_0%,rgba(183,136,255,0.06)_52%,transparent_75%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(183,136,255,0.22)_0%,rgba(113,58,199,0.08)_55%,transparent_76%)]" />
+          <svg
+            viewBox="0 0 260 120"
+            fill="none"
+            className="absolute bottom-10 inset-x-0 w-full opacity-55 dark:opacity-75"
+          >
+            <path
+              d="M-20 112 C48 64 150 40 270 36"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="text-[#8B5CF6]/65 dark:text-[#C59EFF]/75"
+            />
+          </svg>
+        </div>
+      )}
+
+      {/* Rodapé com empresa ativa ou ação de governança (Refs 06 & 07) */}
+      <div className="relative z-10 p-3 border-t border-surface-border/75 bg-surface-sidebar/80 backdrop-blur-md">
         {collapsed ? (
           onToggleCollapse ? (
             <button
@@ -369,7 +364,7 @@ export function Sidebar({
               onClick={onToggleCollapse}
               aria-label="Expandir barra lateral"
               title="Expandir navegação"
-              className="w-full p-2 rounded-lg flex items-center justify-center text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
+              className="w-full p-2 rounded-xl flex items-center justify-center text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
@@ -378,19 +373,32 @@ export function Sidebar({
           <Link
             href="/admin/empresas/nova"
             prefetch={false}
-            className="flex items-center justify-between px-3 py-2.5 rounded-[10px] bg-[#10131C] text-white dark:bg-[#191E2E] hover:opacity-95 transition-opacity text-xs font-semibold"
+            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-accent text-accent-foreground hover:opacity-95 transition-opacity text-xs font-semibold shadow-sm"
           >
             <span>Nova Empresa</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#A99DFF]" />
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
-        ) : activeTenant ? (
+        ) : activeTenant && activeBrand ? (
           <Link
             href="/dashboard/configuracoes"
             prefetch={false}
-            className="flex items-center justify-between px-3 py-2 rounded-lg text-xs text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-surface-border bg-surface/90 hover:bg-surface-muted/80 transition-colors"
           >
-            <span className="truncate font-medium">Dados da unidade</span>
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center font-mono text-[10px] font-bold text-white shrink-0 shadow-xs"
+              style={{ backgroundColor: activeBrand.fillLight }}
+            >
+              {activeBrand.monogram}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-medium text-foreground-muted leading-none">
+                Empresa ativa
+              </p>
+              <p className="text-xs font-semibold text-foreground truncate mt-0.5">
+                {activeTenant.name}
+              </p>
+            </div>
+            <ArrowUpRight className="w-3.5 h-3.5 text-foreground-muted shrink-0" />
           </Link>
         ) : (
           <p className="px-2 py-1 text-[11px] text-foreground-muted leading-snug">

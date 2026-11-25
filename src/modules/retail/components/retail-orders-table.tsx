@@ -178,10 +178,10 @@ export function RetailOrdersTable({
                   role="tab"
                   aria-selected={active}
                   onClick={() => navigateWithParams({ status: tab.value })}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border cursor-pointer ${
                     active
-                      ? "bg-accent text-white border-accent font-semibold"
-                      : "bg-surface-muted/50 text-foreground-muted border-surface-border hover:text-foreground"
+                      ? "bg-accent text-accent-foreground border-accent font-semibold"
+                      : "bg-surface-muted/60 text-foreground-muted border-surface-border hover:text-foreground"
                   }`}
                 >
                   {tab.label}
@@ -224,7 +224,7 @@ export function RetailOrdersTable({
                     >
                       {order.orderNumber}
                     </Link>
-                    <span className="block text-[11px] text-foreground-muted mt-0.5">
+                    <span suppressHydrationWarning className="block text-[11px] text-foreground-muted mt-0.5">
                       {new Date(order.createdAt).toLocaleString("pt-BR", {
                         dateStyle: "short",
                         timeStyle: "short",

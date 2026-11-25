@@ -28,7 +28,7 @@ export function SearchInput({
         autoCorrect="off"
         autoCapitalize="none"
         spellCheck={false}
-        className="w-full min-h-[38px] pl-9 pr-8 rounded-[10px] bg-surface border border-[#CBD2E1] dark:border-[#2C3347] text-[13px] text-foreground placeholder:text-foreground-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/35 focus:border-accent transition-colors"
+        className="w-full min-h-[38px] pl-9 pr-8 rounded-xl bg-surface border border-surface-border text-[13px] text-foreground placeholder:text-foreground-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/35 focus:border-accent transition-colors"
       />
       {value && (
         <button

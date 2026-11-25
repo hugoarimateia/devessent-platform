@@ -109,7 +109,7 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
                   onClick={() => setStatusFilter(tab.key)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     isSelected
-                      ? "bg-[#10131C] text-white dark:bg-accent dark:text-white"
+                      ? "bg-accent text-accent-foreground"
                       : "text-foreground-muted hover:text-foreground"
                   }`}
                 >

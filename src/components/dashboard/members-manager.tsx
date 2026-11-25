@@ -19,6 +19,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { DataTable } from "@/components/ui/data-table";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
@@ -405,7 +406,7 @@ export function MembersManager({
                   onClick={() => setRoleFilter(tab.key)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     isSelected
-                      ? "bg-[#10131C] text-white dark:bg-accent dark:text-white"
+                      ? "bg-accent text-accent-foreground"
                       : "text-foreground-muted hover:text-foreground"
                   }`}
                 >
@@ -459,10 +460,11 @@ export function MembersManager({
                       data-label="Nome"
                       className="py-3.5 px-5 font-semibold text-foreground"
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar name={member.fullName} size="xs" />
                         <span>{member.fullName}</span>
                         {isSelf && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-surface-muted border border-surface-border text-foreground-muted font-mono">
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-surface-muted border border-surface-border text-foreground-muted font-mono">
                             você
                           </span>
                         )}
@@ -575,7 +577,7 @@ export function MembersManager({
                     onClick={() => setInviteTab(tab.key)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#10131C] text-white dark:bg-accent dark:text-white"
+                        ? "bg-accent text-accent-foreground"
                         : "text-foreground-muted hover:text-foreground"
                     }`}
                   >

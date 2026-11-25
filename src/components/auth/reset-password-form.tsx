@@ -3,9 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { resetPasswordAction } from "@/app/actions/auth.actions";
 
 export function ResetPasswordForm() {
@@ -61,19 +58,22 @@ export function ResetPasswordForm() {
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-[10px] border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5"
+          className="p-3.5 rounded-[14px] border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span className="leading-relaxed font-medium">{error}</span>
         </div>
       )}
 
-      <div>
-        <Label htmlFor="password" required>
+      <div className="space-y-2">
+        <label
+          htmlFor="password"
+          className="block text-[13.5px] font-medium text-[#21152F] dark:text-[#F0E9FF]/90"
+        >
           Nova Senha
-        </Label>
-        <div className="relative">
-          <Input
+        </label>
+        <div className="group relative">
+          <input
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
@@ -83,27 +83,29 @@ export function ResetPasswordForm() {
             onChange={(e) => setPassword(e.target.value)}
             disabled={isPending}
             placeholder="No mínimo 6 caracteres"
-            className="pl-10 pr-11 min-h-[46px]"
+            className="login-input w-full min-h-[50px] pl-11 pr-12 py-2.5 rounded-[13px] border border-[#21152F]/[0.14] dark:border-white/[0.14] bg-[#F4F0F9] dark:bg-[#1B142C]/85 text-[#140C24] dark:text-[#F7F2FF] text-sm focus:outline-none focus:bg-white dark:focus:bg-[#201735] focus:border-[#713AC7] dark:focus:border-[#B788FF] focus:ring-[3px] focus:ring-[#B788FF]/24"
           />
-          <Lock className="w-4 h-4 text-foreground-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Lock className="w-[17px] h-[17px] text-[#786D88] dark:text-[#B9AEC9]/60 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            aria-pressed={showPassword}
             aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-foreground-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#786D88] hover:text-[#140C24] dark:text-[#B9AEC9]/65 dark:hover:text-white transition-colors cursor-pointer"
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      <div>
-        <Label htmlFor="confirmPassword" required>
+      <div className="space-y-2">
+        <label
+          htmlFor="confirmPassword"
+          className="block text-[13.5px] font-medium text-[#21152F] dark:text-[#F0E9FF]/90"
+        >
           Confirmar Nova Senha
-        </Label>
-        <div className="relative">
-          <Input
+        </label>
+        <div className="group relative">
+          <input
             id="confirmPassword"
             name="confirmPassword"
             type={showPassword ? "text" : "password"}
@@ -113,25 +115,24 @@ export function ResetPasswordForm() {
             onChange={(e) => setConfirmPassword(e.target.value)}
             disabled={isPending}
             placeholder="Repita a nova senha"
-            className="pl-10 min-h-[46px]"
+            className="login-input w-full min-h-[50px] pl-11 pr-4 py-2.5 rounded-[13px] border border-[#21152F]/[0.14] dark:border-white/[0.14] bg-[#F4F0F9] dark:bg-[#1B142C]/85 text-[#140C24] dark:text-[#F7F2FF] text-sm focus:outline-none focus:bg-white dark:focus:bg-[#201735] focus:border-[#713AC7] dark:focus:border-[#B788FF] focus:ring-[3px] focus:ring-[#B788FF]/24"
           />
-          <Lock className="w-4 h-4 text-foreground-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Lock className="w-[17px] h-[17px] text-[#786D88] dark:text-[#B9AEC9]/60 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
       </div>
 
-      <Button
+      <button
         type="submit"
-        isLoading={isPending}
         disabled={isPending || !password || !confirmPassword}
-        className="w-full min-h-[46px] font-semibold"
+        className="w-full min-h-[52px] px-6 py-3 rounded-[14px] inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#B889FF] via-[#C39BFF] to-[#CDA9FF] hover:from-[#C195FF] hover:to-[#D5B6FF] text-[#11081F] text-sm font-semibold shadow-[0_14px_34px_-12px_rgba(167,118,255,0.65)] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer transition-all"
       >
         {isPending ? "Atualizando..." : "Definir Nova Senha"}
-      </Button>
+      </button>
 
-      <div className="pt-2">
+      <div className="pt-1">
         <Link
           href="/login"
-          className="inline-flex items-center text-xs font-medium text-foreground-muted hover:text-foreground transition-colors"
+          className="inline-flex items-center text-xs font-medium text-[#5B516E] hover:text-[#140C24] dark:text-[#B9AEC9] dark:hover:text-white transition-colors"
         >
           Cancelar e retornar ao login
         </Link>

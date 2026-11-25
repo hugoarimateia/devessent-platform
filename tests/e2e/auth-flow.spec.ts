@@ -33,8 +33,11 @@ test.describe("E2E Suite — Fluxo Completo de Autenticação e Proteção de Ro
   }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login\?redirect=%2Fdashboard/);
-    await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
-    await expect(page.getByLabel("E-mail Corporativo")).toBeVisible();
+    // Estado A inicial: formulário oculto até clicar em Entrar
+    await expect(page.locator('input[name="email"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: "Bem-vindo de volta." })).toBeVisible();
+    await expect(page.getByLabel("E-mail corporativo")).toBeVisible();
   });
 
   test("2. Acesso a /admin sem autenticação redireciona para /login", async ({ page }) => {
@@ -46,29 +49,31 @@ test.describe("E2E Suite — Fluxo Completo de Autenticação e Proteção de Ro
     page,
   }) => {
     await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
 
-    await page.getByLabel("E-mail Corporativo").fill(TEST_EMAIL);
-    await page.getByLabel("Senha de Acesso").fill("SenhaTotalmenteIncorreta!");
-    await page.getByRole("button", { name: "Entrar na Plataforma" }).click();
+    await page.getByLabel("E-mail corporativo").fill(TEST_EMAIL);
+    await page.getByLabel("Senha").fill("SenhaTotalmenteIncorreta!");
+    await page.getByRole("button", { name: /entrar na plataforma/i }).click();
 
     // Mensagem de erro deve ser exibida no alerta de erro da aplicação
     const errorAlert = page
-      .getByRole("alert")
+      .locator('form [role="alert"]')
       .filter({ hasText: "E-mail ou senha incorretos" });
     await expect(errorAlert).toBeVisible();
 
     // E-mail deve ser preservado no campo
-    await expect(page.getByLabel("E-mail Corporativo")).toHaveValue(TEST_EMAIL);
+    await expect(page.getByLabel("E-mail corporativo")).toHaveValue(TEST_EMAIL);
   });
 
   test("4. Login com credenciais válidas direciona para o dashboard com persistência e logout", async ({
     page,
   }) => {
     await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
 
-    await page.getByLabel("E-mail Corporativo").fill(TEST_EMAIL);
-    await page.getByLabel("Senha de Acesso").fill(TEST_PASSWORD);
-    await page.getByRole("button", { name: "Entrar na Plataforma" }).click();
+    await page.getByLabel("E-mail corporativo").fill(TEST_EMAIL);
+    await page.getByLabel("Senha").fill(TEST_PASSWORD);
+    await page.getByRole("button", { name: /entrar na plataforma/i }).click();
 
     // Redirecionamento para /dashboard
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
@@ -111,9 +116,10 @@ test.describe("E2E Suite — Fluxo Completo de Autenticação e Proteção de Ro
     await page.setViewportSize({ width: 375, height: 667 });
 
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
-    await expect(page.getByLabel("E-mail Corporativo")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Entrar na Plataforma" })).toBeVisible();
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: "Bem-vindo de volta." })).toBeVisible();
+    await expect(page.getByLabel("E-mail corporativo")).toBeVisible();
+    await expect(page.getByRole("button", { name: /entrar na plataforma/i })).toBeVisible();
   });
 
   test("7. Tentativa de acesso a /admin por usuário comum autenticado é bloqueada no servidor (403 Forbidden)", async ({
@@ -121,9 +127,10 @@ test.describe("E2E Suite — Fluxo Completo de Autenticação e Proteção de Ro
   }) => {
     // 1. Efetuar login como usuário comum (sem vínculo na tabela platform_admins)
     await page.goto("/login");
-    await page.getByLabel("E-mail Corporativo").fill(TEST_EMAIL);
-    await page.getByLabel("Senha de Acesso").fill(TEST_PASSWORD);
-    await page.getByRole("button", { name: "Entrar na Plataforma" }).click();
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
+    await page.getByLabel("E-mail corporativo").fill(TEST_EMAIL);
+    await page.getByLabel("Senha").fill(TEST_PASSWORD);
+    await page.getByRole("button", { name: /entrar na plataforma/i }).click();
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
 
     // 2. Tentar acessar diretamente o painel da plataforma /admin
@@ -141,9 +148,10 @@ test.describe("E2E Suite — Fluxo Completo de Autenticação e Proteção de Ro
   }) => {
     // 1. Login válido
     await page.goto("/login");
-    await page.getByLabel("E-mail Corporativo").fill(TEST_EMAIL);
-    await page.getByLabel("Senha de Acesso").fill(TEST_PASSWORD);
-    await page.getByRole("button", { name: "Entrar na Plataforma" }).click();
+    await page.getByRole("button", { name: "Entrar", exact: true }).first().click();
+    await page.getByLabel("E-mail corporativo").fill(TEST_EMAIL);
+    await page.getByLabel("Senha").fill(TEST_PASSWORD);
+    await page.getByRole("button", { name: /entrar na plataforma/i }).click();
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
 
     // 2. Limpar cookies de sessão simulando expiração / revogação

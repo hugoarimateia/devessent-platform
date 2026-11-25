@@ -22,13 +22,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-semibold rounded-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer";
+      "inline-flex items-center justify-center font-semibold rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer";
 
     const variantStyles = {
       primary:
-        "bg-[#10131C] text-white hover:bg-[#1E2436] dark:bg-accent dark:text-white dark:hover:bg-accent-secondary shadow-sm",
+        "bg-accent text-accent-foreground hover:opacity-95 shadow-sm",
       brand:
-        "bg-accent text-accent-foreground hover:bg-accent-secondary shadow-sm",
+        "bg-accent text-accent-foreground hover:opacity-95 shadow-sm",
       secondary:
         "bg-surface-muted text-foreground border border-surface-border hover:bg-surface-border/70",
       outline:

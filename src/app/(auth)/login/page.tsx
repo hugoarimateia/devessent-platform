@@ -20,16 +20,17 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const safeRedirect = sanitizeRedirectUrl(redirectParam, "/dashboard");
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-2">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
-          Credenciais Corporativas
-        </p>
-        <h1 className="font-display text-[1.875rem] sm:text-[2.125rem] font-bold tracking-[-0.03em] text-foreground leading-[1.08]">
-          Acesse sua conta
+    <div className="space-y-7">
+      <header className="space-y-3">
+        <span
+          aria-hidden="true"
+          className="block h-[4px] w-10 rounded-full bg-[#8B4CF7] dark:bg-[#B788FF]"
+        />
+        <h1 className="font-display text-[2rem] sm:text-[2.25rem] font-bold tracking-[-0.03em] text-[#140C24] dark:text-white leading-[1.08]">
+          Bem-vindo de volta.
         </h1>
-        <p className="text-sm text-foreground-muted leading-relaxed">
-          Entre com seu e-mail e senha para abrir seu espaço de trabalho.
+        <p className="text-[14.5px] text-[#5B516E] dark:text-[#CFC5E6] leading-relaxed">
+          Acesse sua conta e continue na DevEssent Platform.
         </p>
       </header>
 

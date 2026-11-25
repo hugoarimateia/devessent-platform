@@ -77,7 +77,7 @@ export default async function AdminGlobalPage() {
             </Link>
             <Link
               href="/admin/empresas/nova"
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-[10px] bg-[#10131C] text-white dark:bg-accent hover:bg-[#1E2436] dark:hover:bg-accent-secondary text-[13px] font-semibold transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-accent text-accent-foreground hover:opacity-95 text-[13px] font-semibold shadow-sm transition-opacity"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Cadastrar Empresa</span>
@@ -85,45 +85,36 @@ export default async function AdminGlobalPage() {
           </div>
         </header>
 
-        {/* Faixa Assimétrica de Indicadores: Destaque Escuro (5 cols) + Ledger Triplo (7 cols) */}
+        {/* Faixa Assimétrica de Indicadores V4 */}
         <section
           aria-label="Indicadores da plataforma"
           className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
         >
-          {/* Bloco Principal Obsidian (Referência 01/02) */}
-          <div className="lg:col-span-5 relative overflow-hidden rounded-xl border border-[#232A3E] bg-[#10131C] text-white p-6 flex flex-col justify-between gap-5">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full opacity-35"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(133, 117, 242, 0.42) 0%, rgba(16, 19, 28, 0) 70%)",
-              }}
-            />
-
+          {/* Bloco Principal Destacado V4 */}
+          <div className="lg:col-span-5 de-kpi-highlighted relative overflow-hidden rounded-2xl border p-6 flex flex-col justify-between gap-5">
             <div className="relative z-10 flex items-center justify-between gap-3">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A99DFF]">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
                 Total de Estabelecimentos
               </span>
-              <Building2 className="w-4 h-4 text-[#A99DFF]" />
+              <Building2 className="w-4 h-4 text-accent" />
             </div>
 
             <div className="relative z-10 space-y-3">
               <div className="flex items-baseline gap-3">
-                <p className="font-display text-4xl font-bold tracking-tight tabular-nums leading-none">
+                <p className="font-display text-4xl font-bold tracking-tight text-foreground tabular-nums leading-none">
                   {tenants.length}
                 </p>
-                <span className="text-xs text-[#A9B2C7]">
+                <span className="text-xs text-foreground-muted">
                   unidades provisionadas na base
                 </span>
               </div>
 
               <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between text-[11px] font-mono text-white/75 tabular-nums">
+                <div className="flex items-center justify-between text-[11px] font-mono text-foreground-muted tabular-nums">
                   <span>Taxa de operação regular</span>
-                  <span>{activeRatio}%</span>
+                  <span className="font-semibold text-foreground">{activeRatio}%</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
                   <div
                     className="h-full rounded-full bg-accent"
                     style={{ width: `${activeRatio}%` }}
@@ -134,7 +125,7 @@ export default async function AdminGlobalPage() {
           </div>
 
           {/* Ledger Horizontal Unificado (3 colunas com divisor fino) */}
-          <div className="lg:col-span-7 rounded-xl border border-surface-border bg-surface overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-surface-border">
+          <div className="lg:col-span-7 rounded-2xl border border-surface-border bg-surface shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-surface-border">
             <div className="p-5 sm:p-6 flex flex-col justify-between gap-3">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
                 Unidades Ativas
@@ -337,7 +328,7 @@ export default async function AdminGlobalPage() {
               </p>
               <Link
                 href="/admin/empresas/nova"
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] bg-[#10131C] text-white dark:bg-accent text-xs font-semibold hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:opacity-95 transition-opacity"
               >
                 <span>Cadastrar Nova Empresa</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />

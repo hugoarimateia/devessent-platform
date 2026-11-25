@@ -47,17 +47,17 @@ export function RetailDashboard({
 
   return (
     <div className="space-y-6">
-      {/* Banner Superior HORIZON — Módulo Retail */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#CFC5FA] dark:border-[#2E2556] bg-gradient-to-br from-[#FBF9FF] via-[#F2EEFC] to-[#E5DDFB] dark:from-[#0E101E] dark:via-[#14132C] dark:to-[#221445] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_12px_32px_-16px_rgba(91,70,229,0.25)]">
+      {/* Banner Superior V4 — Módulo Retail */}
+      <section className="de-kpi-highlighted relative overflow-hidden rounded-2xl border p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.14em] bg-white/80 dark:bg-white/10 border border-[#CFC5FA] dark:border-white/15 text-[#5B46E5] dark:text-[#B9A4FF]">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.14em] bg-surface/85 border border-surface-border text-accent">
             <Store className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Comercial Retail · {store.storeName}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-display text-[#111022] dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground tracking-tight">
             Catálogo & Gestão de Produtos
           </h1>
-          <p className="text-xs sm:text-sm text-[#413B5C] dark:text-[#C5C0DD] leading-relaxed">
+          <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
             Administre produtos, variantes, imagens e níveis de estoque da sua loja mantendo o isolamento completo por estabelecimento.
           </p>
         </div>
@@ -67,7 +67,7 @@ export function RetailDashboard({
             <Link
               href="/dashboard/retail/pedidos"
               prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-gradient-to-r from-[#6C4EF2] to-[#5638DC] dark:from-[#9F7EFF] dark:to-[#7D5CFA] text-white dark:text-[#110D22] text-xs sm:text-[13px] font-semibold shadow-sm hover:brightness-105 transition-all"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-accent text-accent-foreground text-xs sm:text-[13px] font-semibold shadow-sm hover:opacity-95 transition-opacity"
             >
               <ClipboardList className="w-4 h-4" aria-hidden="true" />
               <span>
@@ -79,7 +79,7 @@ export function RetailDashboard({
             <Link
               href="/dashboard/retail/produtos/novo"
               prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-white/85 dark:bg-white/[0.08] border border-[#CFC5FA] dark:border-white/15 text-[#111022] dark:text-white hover:bg-white dark:hover:bg-white/15 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-surface border border-surface-border text-foreground hover:bg-surface-muted transition-colors"
             >
               <Plus className="w-4 h-4 text-accent" aria-hidden="true" />
               <span>Novo Produto</span>
@@ -88,7 +88,7 @@ export function RetailDashboard({
           <Link
             href="/dashboard/retail/categorias"
             prefetch={false}
-            className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-white/85 dark:bg-white/[0.08] border border-[#CFC5FA] dark:border-white/15 text-[#111022] dark:text-white hover:bg-white dark:hover:bg-white/15 transition-colors"
+            className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-surface border border-surface-border text-foreground hover:bg-surface-muted transition-colors"
           >
             <Tag className="w-4 h-4 text-accent" aria-hidden="true" />
             <span>Categorias</span>
@@ -98,7 +98,7 @@ export function RetailDashboard({
               href={`/loja/${store.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-white/85 dark:bg-white/[0.08] border border-[#CFC5FA] dark:border-white/15 text-[#111022] dark:text-white hover:bg-white dark:hover:bg-white/15 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-surface border border-surface-border text-foreground hover:bg-surface-muted transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Vitrine</span>
@@ -108,7 +108,7 @@ export function RetailDashboard({
             <Link
               href="/dashboard/retail/configuracoes"
               prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-white/85 dark:bg-white/[0.08] border border-[#CFC5FA] dark:border-white/15 text-[#111022] dark:text-white hover:bg-white dark:hover:bg-white/15 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold bg-surface border border-surface-border text-foreground hover:bg-surface-muted transition-colors"
               title="Configurações Operacionais da Loja"
             >
               <Settings className="w-4 h-4 text-accent" aria-hidden="true" />

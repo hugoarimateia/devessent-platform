@@ -1,0 +1,157 @@
+/* ============================================================================
+   DEVESSENT PLATFORM — REDESIGN DEFINITIVO V4 (INTERNAL PLATFORM THEME)
+   ESCOPO ESTRITAMENTE INTERNO: [data-devessent-shell="app"]
+   - NUNCA aplica Gilroy nem tokens internos ao /login, /recuperar-senha,
+     /redefinir-senha ou vitrines públicas (/loja/[slug]).
+   - Licenciamento Gilroy (Radomir Tinkov):
+     Os arquivos .woff2 licenciados de Gilroy (pesos 300–800) NÃO estão
+     incluídos neste repositório por exigirem licença comercial Webfont válida.
+     Quando disponibilizados oficialmente em `public/fonts/gilroy/`, basta
+     habilitar os blocos @font-face abaixo para ativar `--de-gilroy: "Gilroy"`.
+     Até lá, a plataforma interna utiliza fallback geométrico licenciado
+     (`Plus Jakarta Sans` via `--font-sans`) mantendo toda a hierarquia V4.
+   ============================================================================ */
+
+/* Mapeamento Light Mode Oficial V4 — Exclusivo para área interna */
+[data-devessent-shell="app"],
+[data-devessent-shell="app"][data-theme="light"] {
+  --de-bg: #F8F6FC;
+  --de-sidebar: #FDFBFF;
+  --de-surface: #FFFFFF;
+  --de-surface-raised: #F2EBFA;
+  --de-border: #DAD0E8;
+  --de-text: #21152F;
+  --de-text-muted: #665D73;
+  --de-accent: #713AC7;
+  --de-accent-soft: #E7D8FF;
+  --de-focus: #713AC7;
+  --de-success: #136E4F;
+  --de-warning: #92630A;
+  --de-danger: #A9364F;
+  --de-avatar-bg: #504368;
+
+  /* Vinculação aos tokens semânticos Tailwind já usados em todas as rotas internas */
+  --background: var(--de-bg);
+  --surface: var(--de-surface);
+  --surface-sidebar: var(--de-sidebar);
+  --surface-muted: var(--de-surface-raised);
+  --surface-elevated: #FFFFFF;
+  --surface-border: var(--de-border);
+
+  --foreground: var(--de-text);
+  --foreground-muted: var(--de-text-muted);
+
+  --accent: var(--de-accent);
+  --accent-secondary: #5B28AE;
+  --accent-foreground: #FFFFFF;
+  --accent-subtle: rgba(113, 58, 199, 0.10);
+
+  --status-active: var(--de-success);
+  --status-suspended: var(--de-danger);
+  --status-pending: var(--de-warning);
+  --status-info: #4C5FD5;
+
+  --shadow-card: 0 2px 10px -4px rgba(33, 21, 47, 0.07), 0 1px 2px rgba(33, 21, 47, 0.04);
+  --shadow-elevated: 0 20px 44px -14px rgba(33, 21, 47, 0.14), 0 6px 16px -6px rgba(33, 21, 47, 0.06);
+
+  /* Tipografia exclusiva da área interna (preparada para Gilroy licenciada + fallback Plus Jakarta Sans) */
+  --de-font-internal: var(--de-gilroy, "Gilroy"), var(--font-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--de-font-internal);
+  font-family: var(--de-font-internal);
+  font-synthesis: none;
+  color: var(--de-text);
+  background-color: var(--de-bg);
+}
+
+/* Mapeamento Dark Mode Oficial V4 — Exclusivo para área interna */
+:root.dark [data-devessent-shell="app"],
+:root[data-theme="dark"] [data-devessent-shell="app"],
+[data-devessent-shell="app"][data-theme="dark"] {
+  --de-bg: #0B0714;
+  --de-sidebar: #100B1B;
+  --de-surface: #140E22;
+  --de-surface-raised: #231A36;
+  --de-border: #35284C;
+  --de-text: #F7F2FF;
+  --de-text-muted: #B9AEC9;
+  --de-accent: #B788FF;
+  --de-accent-soft: #D5B8FF;
+  --de-focus: #D5B8FF;
+  --de-success: #75D7A7;
+  --de-warning: #F9CC75;
+  --de-danger: #FF8B9B;
+  --de-avatar-bg: #302447;
+
+  --background: var(--de-bg);
+  --surface: var(--de-surface);
+  --surface-sidebar: var(--de-sidebar);
+  --surface-muted: #1D152E;
+  --surface-elevated: var(--de-surface-raised);
+  --surface-border: var(--de-border);
+
+  --foreground: var(--de-text);
+  --foreground-muted: var(--de-text-muted);
+
+  --accent: var(--de-accent);
+  --accent-secondary: var(--de-accent-soft);
+  --accent-foreground: #0B0714;
+  --accent-subtle: rgba(183, 136, 255, 0.14);
+
+  --status-active: var(--de-success);
+  --status-suspended: var(--de-danger);
+  --status-pending: var(--de-warning);
+  --status-info: #89B4FA;
+
+  --shadow-card: 0 8px 28px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-elevated: 0 24px 56px -14px rgba(0, 0, 0, 0.78), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+}
+
+[data-devessent-shell="app"] .de-tabular,
+[data-devessent-shell="app"] table td,
+[data-devessent-shell="app"] table th {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-devessent-shell="app"] :focus-visible {
+  outline: 2px solid var(--de-focus);
+  outline-offset: 2px;
+}
+
+/* Superfície KPI Destacada V4 (Referências 06 & 07: borda lilás nítida + brilho superior suave) */
+[data-devessent-shell="app"] .de-kpi-highlighted {
+  border-color: rgba(113, 58, 199, 0.42);
+  background: linear-gradient(155deg, #F5EEFF 0%, #FFFFFF 55%, #FAF6FF 100%);
+  box-shadow: 0 12px 30px -14px rgba(113, 58, 199, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root.dark [data-devessent-shell="app"] .de-kpi-highlighted,
+[data-devessent-shell="app"][data-theme="dark"] .de-kpi-highlighted {
+  border-color: rgba(183, 136, 255, 0.58);
+  background: linear-gradient(150deg, #2D1D4C 0%, #19112B 58%, #140E22 100%);
+  box-shadow: 0 16px 36px -16px rgba(183, 136, 255, 0.28), inset 0 1px 0 rgba(213, 184, 255, 0.16);
+}
+
+/* Tabelas refinadas V4 dentro da plataforma interna */
+[data-devessent-shell="app"] .table-wrapper thead th {
+  background-color: var(--de-surface-raised);
+  color: var(--de-text-muted);
+  border-bottom: 1px solid var(--de-border);
+}
+
+:root.dark [data-devessent-shell="app"] .table-wrapper thead th,
+[data-devessent-shell="app"][data-theme="dark"] .table-wrapper thead th {
+  background-color: #191229;
+}
+
+[data-devessent-shell="app"] .table-wrapper tbody tr {
+  transition: background-color 140ms ease;
+}
+
+[data-devessent-shell="app"] .table-wrapper tbody tr:hover {
+  background-color: rgba(113, 58, 199, 0.045);
+}
+
+:root.dark [data-devessent-shell="app"] .table-wrapper tbody tr:hover,
+[data-devessent-shell="app"][data-theme="dark"] .table-wrapper tbody tr:hover {
+  background-color: rgba(183, 136, 255, 0.06);
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, LogOut, Shield, Layers } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth.actions";
 import { ROLE_DISPLAY_MAP } from "@/lib/theme/tenant-brand";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { SessionUser } from "@/core/auth/types/auth.types";
 
 interface UserMenuProps {
@@ -26,13 +27,6 @@ export function UserMenu({
 
   const cleanName =
     user.fullName.replace(/\s*\([^)]*\)\s*/g, "").trim() || user.fullName;
-
-  const initials = cleanName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 
   const roleSubtitle = user.isPlatformAdmin
     ? "Admin Global"
@@ -83,25 +77,15 @@ export function UserMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         title={`${cleanName} (${user.email})`}
-        className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full border border-surface-border bg-surface hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
       >
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center font-mono text-[11px] font-bold shrink-0 text-white"
-          style={{
-            backgroundColor:
-              contextMode === "tenant" && hasTenants
-                ? "var(--t-fill, #5B46E5)"
-                : "var(--accent, #5B46E5)",
-          }}
-        >
-          {initials || "U"}
-        </div>
+        <UserAvatar name={cleanName} size="sm" />
 
-        <div className="hidden md:block text-left max-w-[140px]">
-          <p className="text-[12px] font-semibold text-foreground leading-none truncate">
+        <div className="hidden md:block text-left max-w-[144px]">
+          <p className="text-[12.5px] font-semibold text-foreground leading-none truncate">
             {cleanName}
           </p>
-          <p className="text-[10px] text-foreground-muted leading-tight mt-0.5 truncate">
+          <p className="text-[10.5px] text-foreground-muted leading-tight mt-0.5 truncate">
             {roleSubtitle}
           </p>
         </div>
@@ -118,16 +102,19 @@ export function UserMenu({
         <div
           role="menu"
           aria-label="Ações da conta"
-          className="absolute right-0 mt-1.5 w-64 rounded-xl border border-surface-border bg-surface shadow-elevated p-1.5 z-50"
+          className="absolute right-0 mt-2 w-68 rounded-2xl border border-surface-border bg-surface shadow-elevated p-2 z-50"
         >
-          <div className="px-3 py-2.5 border-b border-surface-border mb-1">
-            <p className="text-xs font-bold text-foreground truncate">{cleanName}</p>
-            <p className="text-[11px] font-mono text-foreground-muted truncate mt-0.5">
-              {user.email}
-            </p>
-            <p className="text-[10px] uppercase tracking-[0.1em] text-accent font-semibold mt-1">
-              {roleSubtitle}
-            </p>
+          <div className="flex items-center gap-3 px-3 py-2.5 border-b border-surface-border mb-1.5">
+            <UserAvatar name={cleanName} size="md" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-foreground truncate">{cleanName}</p>
+              <p className="text-[11px] font-mono text-foreground-muted truncate mt-0.5">
+                {user.email}
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.1em] text-accent font-semibold mt-1">
+                {roleSubtitle}
+              </p>
+            </div>
           </div>
 
           {user.isPlatformAdmin && (
@@ -135,7 +122,7 @@ export function UserMenu({
               href={contextMode === "platform" ? "/dashboard" : "/admin"}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-foreground hover:bg-surface-muted transition-colors"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-surface-muted transition-colors"
             >
               {contextMode === "platform" ? (
                 <>
@@ -156,7 +143,7 @@ export function UserMenu({
             role="menuitem"
             onClick={handleLogout}
             disabled={isPending}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/10 transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-700 dark:text-[#FF8B9B] hover:bg-red-500/10 transition-colors text-left cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{isPending ? "Encerrando..." : "Encerrar Sessão"}</span>

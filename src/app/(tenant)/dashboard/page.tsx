@@ -24,6 +24,7 @@ import type {
   RetailOrderStats,
 } from "@/modules/retail/types/retail.types";
 import { RoleBadge } from "@/components/ui/role-badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { DataTable } from "@/components/ui/data-table";
 import { QuickTenantSwitcher } from "@/components/dashboard/quick-tenant-switcher";
 import { DashboardBanner } from "@/components/dashboard/dashboard-banner";
@@ -605,17 +606,17 @@ export default async function DashboardPage() {
                       {
                         label: "Publicados",
                         count: stats.publishedProducts,
-                        color: "#6E52F4",
+                        color: "#713AC7",
                       },
                       {
                         label: "Rascunhos",
                         count: stats.draftProducts,
-                        color: "#A782FF",
+                        color: "#B788FF",
                       },
                       {
                         label: "Arquivados",
                         count: stats.archivedProducts,
-                        color: "#64748B",
+                        color: "#8D7FA8",
                       },
                     ]}
                   />
@@ -630,17 +631,17 @@ export default async function DashboardPage() {
                       {
                         label: "Proprietários",
                         count: ownersCount,
-                        color: "#6E52F4",
+                        color: "#713AC7",
                       },
                       {
                         label: "Gestores",
                         count: managersCount,
-                        color: "#A782FF",
+                        color: "#B788FF",
                       },
                       {
                         label: "Equipe",
                         count: staffCount,
-                        color: "#94A3B8",
+                        color: "#8D7FA8",
                       },
                     ]}
                   />
@@ -698,15 +699,6 @@ export default async function DashboardPage() {
                   <tbody className="divide-y divide-surface-border text-xs">
                     {members.slice(0, 6).map((member) => {
                       const isSelf = member.userId === sessionUser.id;
-                      const mCleanName =
-                        member.fullName.replace(/\s*\([^)]*\)\s*/g, "").trim() ||
-                        member.fullName;
-                      const mInitials = mCleanName
-                        .split(" ")
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((p) => p[0]?.toUpperCase())
-                        .join("");
 
                       return (
                         <tr
@@ -715,9 +707,7 @@ export default async function DashboardPage() {
                         >
                           <td data-label="Integrante" className="py-3.5 px-5">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-lg bg-surface-muted border border-surface-border flex items-center justify-center font-mono font-bold text-[10px] text-foreground shrink-0">
-                                {mInitials || "U"}
-                              </div>
+                              <UserAvatar name={member.fullName} size="xs" />
                               <div className="min-w-0">
                                 <span className="font-semibold text-foreground">
                                   {member.fullName}

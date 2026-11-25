@@ -301,3 +301,84 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* ============================================================================
+   DEVESSENT PLATFORM — REDESIGN DEFINITIVO V4 (LOGIN 3D REVEAL & AUTOFILL)
+   - Animação exclusivamente no compositor (`transform` + `opacity`), sem CLS.
+   - Opt-in via `@media (prefers-reduced-motion: no-preference)`: quando o
+     usuário prefere movimento reduzido, o estado padrão já é `opacity: 1`
+     e `transform: none` (revelação instantânea sem ocultar conteúdo).
+   ============================================================================ */
+.v4-login-perspective {
+  perspective: 1200px;
+}
+
+.v4-login-card-3d {
+  transform-origin: 50% 0%;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+@keyframes v4LoginCardDescend3D {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -82px, -110px) rotateX(-11deg) scale(0.955);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 6px, 8px) rotateX(1.5deg) scale(1.005);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, -2.5px, 0) rotateX(-0.35deg) scale(0.999);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes v4LoginSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v4-login-card-3d {
+    animation: v4LoginCardDescend3D 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .login-spinner {
+    animation: v4LoginSpin 0.8s linear infinite;
+  }
+}
+
+/* Autofill customizado preservando contraste e anel de foco (modern-web-guidance) */
+.login-input {
+  --login-autofill-bg: #F4F0F9;
+  --login-autofill-text: #140C24;
+  --login-autofill-ring: rgba(113, 58, 199, 0.48);
+}
+
+:root.dark .login-input,
+:root[data-theme="dark"] .login-input {
+  --login-autofill-bg: #1B142C;
+  --login-autofill-text: #F7F2FF;
+  --login-autofill-ring: rgba(183, 136, 255, 0.56);
+}
+
+.login-input:is(:autofill, :-webkit-autofill) {
+  box-shadow:
+    inset 0 0 0 2px var(--login-autofill-ring),
+    inset 0 0 0 100vmax var(--login-autofill-bg);
+  -webkit-text-fill-color: var(--login-autofill-text);
+  caret-color: var(--login-autofill-text);
+}
+
+.login-input:is(:autofill, :-webkit-autofill):focus-visible {
+  box-shadow:
+    0 0 0 3px rgba(183, 136, 255, 0.28),
+    inset 0 0 0 2px var(--login-autofill-ring),
+    inset 0 0 0 100vmax var(--login-autofill-bg);
+}

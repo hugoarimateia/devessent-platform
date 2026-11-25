@@ -22,9 +22,10 @@ export interface KpiCardProps {
 }
 
 /**
- * Componente reutilizável de Indicador KPI (Fase 6B.1).
- * Suporta destaque violeta opcional (para KPI principal), estados vazios e de carregamento,
- * verificação de permissão e navegação contextual sem exibir números inventados.
+ * Componente reutilizável de Indicador KPI — Redesign Definitivo V4.
+ * - Preserva 100% dos dados reais do servidor (nunca inventa métricas).
+ * - Card destacado usa `.de-kpi-highlighted` (borda lilás nítida + brilho sutil,
+ *   alto contraste em Dark e Light Mode conforme direções 06 e 07).
  */
 export function KpiCard({
   title,
@@ -50,21 +51,15 @@ export function KpiCard({
     NonNullable<NonNullable<KpiCardProps["badge"]>["tone"]>,
     string
   > = {
-    neutral: highlighted
-      ? "bg-white/15 text-white border-white/20"
-      : "bg-surface-muted text-foreground-muted border-surface-border",
-    success: highlighted
-      ? "bg-emerald-400/20 text-emerald-100 border-emerald-300/30"
-      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-    warning: highlighted
-      ? "bg-amber-400/20 text-amber-100 border-amber-300/30"
-      : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
-    danger: highlighted
-      ? "bg-red-400/20 text-red-100 border-red-300/30"
-      : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/20",
-    accent: highlighted
-      ? "bg-white/20 text-white border-white/25"
-      : "bg-accent/10 text-accent border-accent/25",
+    neutral: "bg-surface-muted text-foreground-muted border-surface-border",
+    success:
+      "bg-emerald-500/15 text-[#136E4F] dark:text-[#75D7A7] border-emerald-500/25",
+    warning:
+      "bg-amber-500/15 text-[#92630A] dark:text-[#F9CC75] border-amber-500/25",
+    danger:
+      "bg-rose-500/15 text-[#A9364F] dark:text-[#FF8B9B] border-rose-500/25",
+    accent:
+      "bg-[#713AC7]/15 text-[#713AC7] border-[#713AC7]/30 dark:bg-[#B788FF]/15 dark:text-[#D5B8FF] dark:border-[#B788FF]/30",
   };
 
   if (loading) {
@@ -72,48 +67,37 @@ export function KpiCard({
       <div
         role="status"
         aria-label={`Carregando indicador ${title}`}
-        className="rounded-2xl border border-surface-border bg-surface p-4 sm:p-5 space-y-3 animate-pulse"
+        className="rounded-2xl border border-surface-border bg-surface p-5 space-y-3 animate-pulse"
       >
         <div className="flex items-center justify-between">
           <div className="h-3.5 w-24 rounded bg-surface-muted" />
-          <div className="h-8 w-8 rounded-lg bg-surface-muted" />
+          <div className="h-8 w-8 rounded-xl bg-surface-muted" />
         </div>
-        <div className="h-7 w-16 rounded bg-surface-muted" />
-        <div className="h-3 w-32 rounded bg-surface-muted" />
+        <div className="h-8 w-20 rounded bg-surface-muted" />
+        <div className="h-3 w-36 rounded bg-surface-muted" />
       </div>
     );
   }
 
   const cardSurfaceClasses = highlighted
-    ? "relative rounded-2xl border border-[#7456F1]/55 dark:border-[#9478FF]/45 bg-gradient-to-br from-[#6247EA] via-[#6D52EF] to-[#4A32BE] dark:from-[#5D43DE] dark:via-[#4930B8] dark:to-[#291B6B] text-white shadow-[0_12px_28px_-10px_rgba(91,70,229,0.45)]"
-    : "relative rounded-2xl border border-surface-border bg-surface text-foreground hover:border-[#7C5CFA]/40 dark:hover:border-[#9A8DF7]/35 transition-colors shadow-[var(--shadow-card)]";
+    ? "de-kpi-highlighted relative rounded-2xl border text-foreground transition-colors"
+    : "relative rounded-2xl border border-surface-border bg-surface text-foreground hover:border-accent/45 transition-colors shadow-[var(--shadow-card)]";
 
   return (
-    <article className={`${cardSurfaceClasses} p-4 sm:p-5 flex flex-col justify-between gap-3`}>
-      {highlighted && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden opacity-35 bg-[radial-gradient(65%_65%_at_95%_10%,rgba(255,255,255,0.32)_0%,transparent_70%)]"
-        />
-      )}
-
+    <article className={`${cardSurfaceClasses} p-5 flex flex-col justify-between gap-3.5`}>
       <div className="relative z-10 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 border ${
+            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
               highlighted
-                ? "bg-white/15 border-white/25 text-white"
-                : "bg-surface-muted/80 border-surface-border text-accent"
+                ? "bg-[#713AC7]/15 border-[#713AC7]/30 dark:bg-[#B788FF]/15 dark:border-[#B788FF]/30 text-accent"
+                : "bg-surface-muted border-surface-border text-accent"
             }`}
             aria-hidden="true"
           >
             {icon}
           </span>
-          <h3
-            className={`text-xs font-semibold tracking-tight leading-snug ${
-              highlighted ? "text-white/95" : "text-foreground-muted"
-            }`}
-          >
+          <h3 className="text-[13px] font-semibold tracking-tight leading-snug text-foreground-muted truncate">
             {title}
           </h3>
         </div>
@@ -123,7 +107,7 @@ export function KpiCard({
             <InfoTooltip
               label={`Mais informações sobre ${title}`}
               content={tooltip}
-              className={highlighted ? "text-white" : "text-foreground-muted"}
+              className="text-foreground-muted"
             />
           )}
           {href && (
@@ -131,11 +115,7 @@ export function KpiCard({
               href={href}
               prefetch={false}
               aria-label={`Abrir ${title}`}
-              className={`inline-flex items-center justify-center w-6 h-6 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                highlighted
-                  ? "text-white/80 hover:text-white hover:bg-white/15"
-                  : "text-foreground-muted hover:text-foreground hover:bg-surface-muted"
-              }`}
+              className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
@@ -143,27 +123,19 @@ export function KpiCard({
         </div>
       </div>
 
-      <div className="relative z-10 space-y-1.5">
+      <div className="relative z-10 space-y-2">
         <div className="flex items-baseline flex-wrap gap-2">
-          <span
-            className={`font-display text-2xl sm:text-[1.75rem] font-bold tracking-tight tabular-nums leading-none ${
-              highlighted ? "text-white" : "text-foreground"
-            }`}
-          >
+          <span className="font-display text-[1.75rem] sm:text-[1.95rem] font-bold tracking-[-0.03em] tabular-nums leading-none text-foreground">
             {hasValue ? value : emptyLabel}
           </span>
           {hasValue && unit && (
-            <span
-              className={`text-xs font-medium ${
-                highlighted ? "text-white/80" : "text-foreground-muted"
-              }`}
-            >
+            <span className="text-xs font-medium text-foreground-muted">
               {unit}
             </span>
           )}
           {badge && (
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
                 badgeToneClasses[badge.tone || "neutral"]
               }`}
             >
@@ -173,11 +145,7 @@ export function KpiCard({
         </div>
 
         {description && (
-          <p
-            className={`text-[11px] leading-snug truncate ${
-              highlighted ? "text-white/80" : "text-foreground-muted"
-            }`}
-          >
+          <p className="text-[11.5px] leading-snug text-foreground-muted truncate">
             {description}
           </p>
         )}
