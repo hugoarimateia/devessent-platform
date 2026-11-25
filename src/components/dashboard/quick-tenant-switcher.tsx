@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check } from "lucide-react";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { switchTenantAction } from "@/app/actions/tenant.actions";
 import { resolveTenantBrand, ROLE_DISPLAY_MAP } from "@/lib/theme/tenant-brand";
 import type { UserTenantSummary } from "@/core/tenants";
@@ -66,24 +67,13 @@ export function QuickTenantSwitcher({
             <div
               key={t.tenantId}
               className={`px-5 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                isCurrent ? "bg-surface-muted/55" : "hover:bg-surface-muted/35"
-              }`}
-              style={
                 isCurrent
-                  ? {
-                      borderLeft: `3px solid ${tBrand.fillLight}`,
-                      paddingLeft: "17px",
-                    }
-                  : undefined
-              }
+                  ? "bg-[#EFE7FF]/65 dark:bg-[#231A36]/80 border-l-[3px] border-l-accent pl-[17px]"
+                  : "hover:bg-surface-muted/40"
+              }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center font-mono text-[11px] font-bold text-white shrink-0"
-                  style={{ backgroundColor: tBrand.fillLight }}
-                >
-                  {tBrand.monogram}
-                </div>
+                <CompanyAvatar name={t.name} size="sm" />
                 <div className="min-w-0">
                   <p className="text-[13px] font-semibold text-foreground truncate">
                     {t.name}
@@ -95,7 +85,7 @@ export function QuickTenantSwitcher({
               </div>
 
               {isCurrent ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold shrink-0">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-[#136E4F] dark:text-[#75D7A7] text-[11px] font-semibold shrink-0">
                   <Check className="w-3 h-3" aria-hidden="true" />
                   Ativo
                 </span>

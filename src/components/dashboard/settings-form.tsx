@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Settings, Save } from "lucide-react";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -133,12 +134,7 @@ export function SettingsForm({
         <div className="h-[4px] w-full" style={{ backgroundColor: brand.fillLight }} />
         <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-4 min-w-0">
-            <div
-              className="w-12 h-12 rounded-[10px] flex items-center justify-center font-mono text-sm font-bold text-white shrink-0"
-              style={{ backgroundColor: brand.fillLight }}
-            >
-              {brand.monogram}
-            </div>
+            <CompanyAvatar name={displayName || tenantName || "Estabelecimento"} size="lg" />
             <div className="space-y-1 min-w-0">
               <p
                 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
@@ -289,7 +285,7 @@ export function SettingsForm({
               </div>
 
               <div>
-                <Label htmlFor="monogram">Monograma (1–3 letras)</Label>
+                <Label htmlFor="monogram">Sigla cadastral (1–3 letras)</Label>
                 <Input
                   id="monogram"
                   name="monogram"

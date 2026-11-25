@@ -6,8 +6,8 @@ import { resolveSandboxPassword } from "../../sandbox-data/fixtures/users";
 const ARTIFACT_DIR = "C:/Users/hugoa/.gemini/antigravity/brain/3c653b81-8bb6-4041-932c-bc5ef43ab6fd";
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), "docs/screenshots");
 
-test.describe("HORIZON & BrandLogo — Identidade Visual Oficial DevEssent", () => {
-  test("1. Página inicial utiliza BrandLogo oficial, alterna temas (Claro/Escuro/Sistema), captura screenshots e navega para /login", async ({
+test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Identidade Visual Oficial V4.3", () => {
+  test("1. Página inicial (/) exibe entrada oficial Astronauta Estado A, revela formulário no clique em Entrar e alterna Claro/Escuro sem vazamento", async ({
     page,
   }) => {
     fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
@@ -26,16 +26,18 @@ test.describe("HORIZON & BrandLogo — Identidade Visual Oficial DevEssent", () 
 
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // Valida presença dos elementos essenciais e do BrandLogo oficial
-    const bodyText = await page.locator("body").innerText();
-    expect(bodyText).toContain("PLATAFORMA OPERACIONAL MULTIEMPRESA");
-    expect(bodyText).toContain("Um espaço para conectar negócios, pessoas e operações.");
-    expect(bodyText).toContain("Acessar plataforma");
-    expect(bodyText).toContain("Acesso para equipes e administradores.");
+    // Valida presença da experiência oficial do Astronauta em / no Estado A (0 inputs de login visíveis)
+    await expect(page.locator('[data-devessent-shell="auth"]')).toHaveAttribute(
+      "data-login-state",
+      "initial"
+    );
+    await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
+    await expect(page.locator('[data-astronaut-float-stage="true"]')).toBeVisible();
 
-    const h1 = page.locator("h1");
-    await expect(h1).toContainText("DevEssent");
-    await expect(h1).toContainText("Platform");
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).toContain("DevEssent");
+    expect(bodyText).toContain("Platform");
+    expect(bodyText).toContain("Seu espaço para desenvolver, operar e evoluir.");
 
     // Valida botão de tema Sistema
     await page.getByRole("button", { name: "Tema Sistema" }).click();
@@ -74,30 +76,36 @@ test.describe("HORIZON & BrandLogo — Identidade Visual Oficial DevEssent", () 
         const docPath = path.join(SCREENSHOTS_DIR, filename);
         const artifactPath = path.join(ARTIFACT_DIR, filename);
 
-        await page.screenshot({ path: docPath, fullPage: false });
+        await page.screenshot({ path: docPath, fullPage: false, animations: "allow" });
         if (fs.existsSync(ARTIFACT_DIR)) {
           fs.copyFileSync(docPath, artifactPath);
         }
       }
     }
 
-    // Valida navegação principal para /login
+    // Valida revelação do Estado B ao clicar em Entrar diretamente em / (sem recarregar)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "Tema Escuro" }).click();
-    await page.getByRole("link", { name: /Acessar plataforma/i }).click();
-    await expect(page).toHaveURL(/\/login$/, { timeout: 35000 });
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.locator('[data-devessent-shell="auth"]')).toHaveAttribute(
+      "data-login-state",
+      "expanded"
+    );
+    await expect(page.getByLabel("E-mail corporativo")).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
 
-  test("2. Cabeçalho do Workspace (/dashboard) exibe exatamente o mesmo BrandLogo oficial sem a palavra 'Workspace' em Desktop e Mobile (Claro e Escuro)", async ({
+  test("2. Cabeçalho do Workspace (/dashboard) exibe BrandLogo oficial e placeholder empresarial em Desktop e Mobile", async ({
     page,
   }) => {
     fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Entrar" }).click();
 
     // Faz login com credencial do cofre local de XAMPP ou Sandbox
     const xamppVaultPath = path.resolve(process.cwd(), "local-test/xampp/.credentials.local.json");
@@ -112,17 +120,14 @@ test.describe("HORIZON & BrandLogo — Identidade Visual Oficial DevEssent", () 
         password = parsed.defaultPassword;
       }
     }
-    await page.getByLabel("E-mail Corporativo").fill(email);
-    await page.getByLabel("Senha de Acesso").fill(password);
-    await page.getByRole("button", { name: "Entrar na Plataforma" }).click();
+    await page.getByLabel("E-mail corporativo").fill(email);
+    await page.getByLabel("Senha").fill(password);
+    await page.getByRole("button", { name: "Entrar na plataforma" }).click();
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 30000 });
 
-    // Verifica que o link da marca na sidebar NÃO contém o texto "Workspace"
-    const brandLink = page.locator('aside a[aria-label="DevEssent"]');
+    const brandLink = page.locator('aside a[aria-label="DevEssent Platform"]');
     await expect(brandLink).toBeVisible();
-    const brandLinkText = (await brandLink.innerText()).trim();
-    expect(brandLinkText).toBe("");
 
     // Desktop Dark & Light
     for (const theme of ["dark", "light"] as const) {

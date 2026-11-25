@@ -26,6 +26,7 @@ import {
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { logoutAction } from "@/app/actions/auth.actions";
 import type { SessionUser } from "@/core/auth/types/auth.types";
 import type { UserTenantSummary } from "@/core/tenants";
@@ -46,7 +47,7 @@ function MobileNavItemContent({
   isActive,
 }: {
   label: string;
-  Icon: React.ComponentType<{ className?: string }>;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   isActive: boolean;
 }) {
   const { pending } = useLinkStatus();
@@ -55,13 +56,24 @@ function MobileNavItemContent({
   return (
     <span
       data-nav-pending={pending ? "true" : undefined}
-      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
+      className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
         isHighlighted
-          ? "bg-[#EDE3FF] text-[#21152F] dark:bg-[#231A36] dark:text-[#F7F2FF] ring-1 ring-accent/25 font-semibold"
-          : "text-foreground-muted font-medium hover:text-foreground hover:bg-surface-muted"
+          ? "bg-gradient-to-r from-[#EDE3FF] to-[#F7F1FF] text-[#1D1130] dark:from-[#2D1F4B] dark:to-[#1C1330] dark:text-white ring-1 ring-[#713AC7]/25 dark:ring-[#B788FF]/35 font-semibold"
+          : "text-foreground-muted font-medium hover:text-foreground hover:bg-[#713AC7]/5 dark:hover:bg-white/5"
       }`}
     >
-      <Icon className={`w-4 h-4 shrink-0 ${isHighlighted ? "text-accent" : ""}`} />
+      {isHighlighted && (
+        <span
+          aria-hidden="true"
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[#713AC7] dark:bg-[#B788FF]"
+        />
+      )}
+      <Icon
+        strokeWidth={1.75}
+        className={`w-4 h-4 shrink-0 ${
+          isHighlighted ? "text-[#713AC7] dark:text-[#D5B8FF]" : ""
+        }`}
+      />
       <span>{label}</span>
     </span>
   );
@@ -285,9 +297,9 @@ export function MobileNavigation({
                     href="/admin"
                     prefetch={false}
                     onClick={onClose}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-accent hover:bg-accent/10"
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-accent hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15"
                   >
-                    <Shield className="w-4 h-4" />
+                    <Shield className="w-4 h-4" strokeWidth={1.75} />
                     Console Global
                   </Link>
                 )}
@@ -296,6 +308,17 @@ export function MobileNavigation({
           </div>
 
           <div className="p-4 border-t border-surface-border space-y-3 bg-surface/70">
+            {activeTenant && contextMode !== "platform" && (
+              <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-surface-border bg-surface/90">
+                <CompanyAvatar name={activeTenant.name} size="xs" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] text-foreground-muted leading-none">Empresa ativa</p>
+                  <p className="text-xs font-semibold text-foreground truncate mt-0.5">
+                    {activeTenant.name}
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground-muted">Aparência</span>
               <ThemeToggle compact />

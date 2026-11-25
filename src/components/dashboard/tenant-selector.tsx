@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Building2, ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check } from "lucide-react";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { switchTenantAction } from "@/app/actions/tenant.actions";
 import { resolveTenantBrand, ROLE_DISPLAY_MAP } from "@/lib/theme/tenant-brand";
 import type { UserTenantSummary } from "@/core/tenants";
@@ -60,16 +61,6 @@ export function TenantSelector({
 
   if (!activeTenant) return null;
 
-  const activeBrand = resolveTenantBrand({
-    slug: activeTenant.slug,
-    name: activeTenant.name,
-    displayName: activeTenant.displayName,
-    segmentLabel: activeTenant.segmentLabel,
-    primaryColor: activeTenant.primaryColor,
-    monogram: activeTenant.monogram,
-    brandDescription: activeTenant.brandDescription,
-  });
-
   const roleInfo = ROLE_DISPLAY_MAP[activeRole] || {
     label: activeRole,
     shortLabel: activeRole,
@@ -88,14 +79,7 @@ export function TenantSelector({
         aria-haspopup={tenants.length > 1 ? "listbox" : undefined}
         aria-label="Selecionar estabelecimento ativo"
       >
-        <div
-          className="w-6 h-6 rounded-md flex items-center justify-center font-mono text-[10px] font-bold shrink-0 text-white"
-          style={{
-            backgroundColor: "var(--t-fill, #5B46E5)",
-          }}
-        >
-          {activeBrand.monogram || <Building2 className="w-3 h-3" />}
-        </div>
+        <CompanyAvatar name={activeTenant.name} size="xs" />
 
         <div className="min-w-0 flex items-center gap-2 pr-0.5">
           <span className="font-semibold text-[13px] text-foreground truncate max-w-[110px] sm:max-w-[200px]">
@@ -163,12 +147,7 @@ export function TenantSelector({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className="w-6 h-6 rounded-md flex items-center justify-center font-mono text-[10px] font-bold text-white shrink-0"
-                    style={{ backgroundColor: brand.fillLight }}
-                  >
-                    {brand.monogram}
-                  </div>
+                  <CompanyAvatar name={tenant.name} size="xs" />
                   <div className="truncate pr-1">
                     <p className="font-semibold text-foreground truncate">
                       {tenant.name}

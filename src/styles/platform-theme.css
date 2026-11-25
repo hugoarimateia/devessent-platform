@@ -1,18 +1,35 @@
+@font-face {
+  font-family: "Gilroy";
+  src: url("/fonts/gilroy/Gilroy-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gilroy";
+  src: url("/fonts/gilroy/Gilroy-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ============================================================================
-   DEVESSENT PLATFORM — REDESIGN DEFINITIVO V4 (INTERNAL PLATFORM THEME)
+   DEVESSENT PLATFORM — REDESIGN DEFINITIVO V4.3 (INTERNAL PLATFORM THEME)
    ESCOPO ESTRITAMENTE INTERNO: [data-devessent-shell="app"]
-   - NUNCA aplica Gilroy nem tokens internos ao /login, /recuperar-senha,
-     /redefinir-senha ou vitrines públicas (/loja/[slug]).
-   - Licenciamento Gilroy (Radomir Tinkov):
-     Os arquivos .woff2 licenciados de Gilroy (pesos 300–800) NÃO estão
-     incluídos neste repositório por exigirem licença comercial Webfont válida.
-     Quando disponibilizados oficialmente em `public/fonts/gilroy/`, basta
-     habilitar os blocos @font-face abaixo para ativar `--de-gilroy: "Gilroy"`.
-     Até lá, a plataforma interna utiliza fallback geométrico licenciado
-     (`Plus Jakarta Sans` via `--font-sans`) mantendo toda a hierarquia V4.
+   - NUNCA aplica Gilroy nem tokens internos ao /, /login, /recuperar-senha,
+     /redefinir-senha, BrandLogo oficial ou vitrines públicas (/loja/[slug]).
+   - Licenciamento Gilroy verificado via `Radomir Tinkov Free Font EULA`
+     (cláusula c autoriza conversão para webfont e uso via @font-face em
+     projetos pessoais e comerciais).
+   - Pesos realmente licenciados e instalados em `public/fonts/gilroy/`:
+     • 300 (`Gilroy-Light.woff2`)
+     • 800 (`Gilroy-ExtraBold.woff2`)
+   - Pesos intermediários 400, 500, 600 e 700 NÃO fazem parte do pacote gratuito
+     `Gilroy-FREE.zip` e NÃO são falsificados (`font-synthesis: none`).
    ============================================================================ */
 
-/* Mapeamento Light Mode Oficial V4 — Exclusivo para área interna */
+/* Mapeamento Light Mode Oficial V4.3 — Exclusivo para área interna */
 [data-devessent-shell="app"],
 [data-devessent-shell="app"][data-theme="light"] {
   --de-bg: #F8F6FC;
@@ -21,7 +38,7 @@
   --de-surface-raised: #F2EBFA;
   --de-border: #DAD0E8;
   --de-text: #21152F;
-  --de-text-muted: #665D73;
+  --de-text-muted: #564B66;
   --de-accent: #713AC7;
   --de-accent-soft: #E7D8FF;
   --de-focus: #713AC7;
@@ -30,7 +47,7 @@
   --de-danger: #A9364F;
   --de-avatar-bg: #504368;
 
-  /* Vinculação aos tokens semânticos Tailwind já usados em todas as rotas internas */
+  /* Vinculação aos tokens semânticos Tailwind usados nas rotas internas */
   --background: var(--de-bg);
   --surface: var(--de-surface);
   --surface-sidebar: var(--de-sidebar);
@@ -51,19 +68,22 @@
   --status-pending: var(--de-warning);
   --status-info: #4C5FD5;
 
-  --shadow-card: 0 2px 10px -4px rgba(33, 21, 47, 0.07), 0 1px 2px rgba(33, 21, 47, 0.04);
+  --shadow-card: 0 2px 12px -4px rgba(33, 21, 47, 0.08), 0 1px 2px rgba(33, 21, 47, 0.04);
   --shadow-elevated: 0 20px 44px -14px rgba(33, 21, 47, 0.14), 0 6px 16px -6px rgba(33, 21, 47, 0.06);
 
-  /* Tipografia exclusiva da área interna (preparada para Gilroy licenciada + fallback Plus Jakarta Sans) */
-  --de-font-internal: var(--de-gilroy, "Gilroy"), var(--font-sans), system-ui, -apple-system, sans-serif;
+  /* Tipografia exclusiva da área interna: Gilroy real (pesos 300 e 800) + fallback geométrico */
+  --de-gilroy: "Gilroy";
+  --de-font-internal: var(--de-gilroy), var(--font-sans), system-ui, -apple-system, sans-serif;
   --font-display: var(--de-font-internal);
   font-family: var(--de-font-internal);
   font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--de-text);
   background-color: var(--de-bg);
 }
 
-/* Mapeamento Dark Mode Oficial V4 — Exclusivo para área interna */
+/* Mapeamento Dark Mode Oficial V4.3 — Exclusivo para área interna */
 :root.dark [data-devessent-shell="app"],
 :root[data-theme="dark"] [data-devessent-shell="app"],
 [data-devessent-shell="app"][data-theme="dark"] {
@@ -106,6 +126,10 @@
   --shadow-elevated: 0 24px 56px -14px rgba(0, 0, 0, 0.78), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
 }
 
+[data-devessent-shell="app"] .font-sans {
+  font-family: var(--de-font-internal);
+}
+
 [data-devessent-shell="app"] .de-tabular,
 [data-devessent-shell="app"] table td,
 [data-devessent-shell="app"] table th {
@@ -117,7 +141,7 @@
   outline-offset: 2px;
 }
 
-/* Superfície KPI Destacada V4 (Referências 06 & 07: borda lilás nítida + brilho superior suave) */
+/* Superfície KPI Destacada V4.3 */
 [data-devessent-shell="app"] .de-kpi-highlighted {
   border-color: rgba(113, 58, 199, 0.42);
   background: linear-gradient(155deg, #F5EEFF 0%, #FFFFFF 55%, #FAF6FF 100%);
@@ -131,7 +155,27 @@
   box-shadow: 0 16px 36px -16px rgba(183, 136, 255, 0.28), inset 0 1px 0 rgba(213, 184, 255, 0.16);
 }
 
-/* Tabelas refinadas V4 dentro da plataforma interna */
+/* Layout responsivo do gráfico Donut (garante 0 corte na legenda em qualquer largura) */
+[data-devessent-shell="app"] .de-donut-body {
+  container-type: inline-size;
+}
+
+[data-devessent-shell="app"] .de-donut-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+@container (min-width: 410px) {
+  [data-devessent-shell="app"] .de-donut-grid {
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5rem;
+  }
+}
+
+/* Tabelas refinadas V4.3 dentro da plataforma interna */
 [data-devessent-shell="app"] .table-wrapper thead th {
   background-color: var(--de-surface-raised);
   color: var(--de-text-muted);

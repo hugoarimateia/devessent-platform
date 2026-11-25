@@ -47,7 +47,7 @@ export function CategoryDistributionChart({
   return (
     <section
       aria-label="Distribuição de produtos por categoria"
-      className="rounded-2xl border border-surface-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[var(--shadow-card)]"
+      className="rounded-2xl border border-surface-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[var(--shadow-card)] overflow-hidden"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
@@ -242,7 +242,7 @@ interface CatalogStatusDonutChartProps {
 }
 
 /**
- * Gráfico Donut V4 — Distribuição Real com Contraste Refinado (Dark & Light).
+ * Gráfico Donut V4.3 — Distribuição Real com Layout Container-Responsive (Zero Corte na Legenda).
  */
 export function CatalogStatusDonutChart({
   title,
@@ -252,6 +252,7 @@ export function CatalogStatusDonutChart({
   href,
   tooltip,
 }: CatalogStatusDonutChartProps) {
+  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
   const total = slices.reduce((acc, s) => acc + s.count, 0);
   const radius = 46;
   const circumference = 2 * Math.PI * radius;
@@ -261,7 +262,7 @@ export function CatalogStatusDonutChart({
   return (
     <section
       aria-label={title}
-      className="rounded-2xl border border-surface-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[var(--shadow-card)]"
+      className="rounded-2xl border border-surface-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[var(--shadow-card)] overflow-hidden"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
@@ -294,25 +295,27 @@ export function CatalogStatusDonutChart({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-7">
-          <div className="relative w-[144px] h-[144px] shrink-0">
-            <svg viewBox="0 0 124 124" className="w-full h-full -rotate-90">
-              <circle
-                cx="62"
-                cy="62"
-                r={radius}
-                fill="none"
-                stroke="currentColor"
-                className="text-surface-muted"
-                strokeWidth="19"
-              />
-              {slices
-                .filter((s) => s.count > 0)
-                .map((slice) => {
+        <div className="de-donut-body w-full">
+          <div className="de-donut-grid">
+            <div className="relative w-[136px] h-[136px] shrink-0">
+              <svg viewBox="0 0 124 124" className="w-full h-full -rotate-90">
+                <circle
+                  cx="62"
+                  cy="62"
+                  r={radius}
+                  fill="none"
+                  stroke="currentColor"
+                  className="text-surface-muted"
+                  strokeWidth="18"
+                />
+                {slices.map((slice, idx) => {
+                  if (slice.count <= 0) return null;
                   const pct = slice.count / total;
                   const dashLength = pct * circumference;
                   const dashOffset = -cumulativeOffset;
                   cumulativeOffset += dashLength;
+                  const isHighlighted = hoveredIdx === idx;
+                  const isDimmed = hoveredIdx !== null && hoveredIdx !== idx;
 
                   return (
                     <circle
@@ -322,46 +325,67 @@ export function CatalogStatusDonutChart({
                       r={radius}
                       fill="none"
                       stroke={slice.color}
-                      strokeWidth="19"
+                      strokeWidth={isHighlighted ? "20.5" : "18"}
                       strokeDasharray={`${dashLength} ${circumference}`}
                       strokeDashoffset={dashOffset}
+                      strokeOpacity={isDimmed ? 0.35 : 1}
+                      onMouseEnter={() => setHoveredIdx(idx)}
+                      onMouseLeave={() => setHoveredIdx(null)}
+                      className="transition-all duration-200 cursor-pointer"
                     />
                   );
                 })}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-2xl font-bold text-foreground tabular-nums leading-none">
-                {total}
-              </span>
-              <span className="text-[11px] text-foreground-muted mt-1">
-                {centerLabel}
-              </span>
+              </svg>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                <span className="font-display text-2xl font-bold text-foreground tabular-nums leading-none">
+                  {hoveredIdx !== null && slices[hoveredIdx]
+                    ? slices[hoveredIdx].count
+                    : total}
+                </span>
+                <span className="text-[11px] text-foreground-muted mt-1 truncate max-w-full">
+                  {hoveredIdx !== null && slices[hoveredIdx]
+                    ? slices[hoveredIdx].label
+                    : centerLabel}
+                </span>
+              </div>
             </div>
-          </div>
 
-          <ul className="w-full space-y-3 text-xs">
-            {slices.map((slice) => {
-              const pct = total > 0 ? Math.round((slice.count / total) * 100) : 0;
-              return (
-                <li key={slice.label} className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: slice.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-foreground font-medium truncate">
-                      {slice.label}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 font-mono text-[11.5px] shrink-0 tabular-nums">
-                    <span className="font-bold text-foreground">{slice.count}</span>
-                    <span className="text-foreground-muted w-11 text-right">({pct}%)</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+            <ul className="w-full min-w-0 flex-1 space-y-2 text-xs">
+              {slices.map((slice, idx) => {
+                const pct = total > 0 ? Math.round((slice.count / total) * 100) : 0;
+                const isActive = hoveredIdx === idx;
+                return (
+                  <li
+                    key={slice.label}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    className={`flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-xl border transition-colors ${
+                      isActive
+                        ? "border-accent/40 bg-surface-muted/75"
+                        : "border-transparent hover:bg-surface-muted/45"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: slice.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-foreground font-medium truncate">
+                        {slice.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-[11px] shrink-0 tabular-nums">
+                      <span className="font-bold text-foreground">{slice.count}</span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-surface-muted border border-surface-border text-foreground-muted text-[10.5px]">
+                        {pct}%
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
       )}
     </section>

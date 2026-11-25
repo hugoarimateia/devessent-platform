@@ -42,7 +42,7 @@ export default async function AdminEmpresasPage() {
         actions={
           <Link
             href="/admin/empresas/nova"
-            className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-[10px] bg-[#10131C] text-white dark:bg-accent hover:bg-[#1E2436] dark:hover:bg-accent-secondary text-[13px] font-semibold transition-colors"
+            className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-accent text-accent-foreground hover:opacity-95 shadow-sm text-[13px] font-semibold transition-opacity"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Nova Empresa</span>

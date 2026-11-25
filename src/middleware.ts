@@ -67,9 +67,13 @@ function copyCookies(source: NextResponse, target: NextResponse): void {
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  const isAuthRoute =
+  const isEntryAuthRoute =
+    pathname === "/" ||
     pathname.startsWith("/login") ||
-    pathname.startsWith("/recuperar-senha") ||
+    pathname.startsWith("/recuperar-senha");
+
+  const isAuthRoute =
+    isEntryAuthRoute ||
     pathname.startsWith("/redefinir-senha");
 
   const isProtectedRoute =
@@ -87,7 +91,7 @@ export async function middleware(request: NextRequest) {
   if (process.env.NODE_ENV !== "production" && isXamppTestMode()) {
     const hasXamppSession = hasValidXamppCookieShape(request);
 
-    if (hasXamppSession && (pathname.startsWith("/login") || pathname.startsWith("/recuperar-senha"))) {
+    if (hasXamppSession && isEntryAuthRoute) {
       return applyEdgeSecurityHeaders(
         NextResponse.redirect(buildPostAuthRedirectUrl(request)),
         pathname,
@@ -113,7 +117,7 @@ export async function middleware(request: NextRequest) {
   // Modo Oficial: Supabase SSR
   const { supabaseResponse, user } = await updateSession(request);
 
-  if (user && (pathname.startsWith("/login") || pathname.startsWith("/recuperar-senha"))) {
+  if (user && isEntryAuthRoute) {
     const redirectRes = NextResponse.redirect(buildPostAuthRedirectUrl(request));
     copyCookies(supabaseResponse, redirectRes);
     return applyEdgeSecurityHeaders(redirectRes, pathname, true);
@@ -134,6 +138,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|woff|otf|ttf)$).*)",
   ],
 };

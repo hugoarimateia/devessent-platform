@@ -800,7 +800,7 @@ export default async function DashboardPage() {
                           href={action.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-accent/10 hover:border-accent/35 text-center transition-colors"
+                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15 hover:border-accent/35 text-center transition-colors"
                         >
                           <span className="w-8 h-8 rounded-lg bg-surface border border-surface-border flex items-center justify-center">
                             {action.icon}
@@ -814,7 +814,7 @@ export default async function DashboardPage() {
                           key={action.key}
                           href={action.href}
                           prefetch={false}
-                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-accent/10 hover:border-accent/35 text-center transition-colors"
+                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15 hover:border-accent/35 text-center transition-colors"
                         >
                           <span className="w-8 h-8 rounded-lg bg-surface border border-surface-border flex items-center justify-center">
                             {action.icon}
@@ -867,7 +867,7 @@ export default async function DashboardPage() {
                           ? "bg-red-500/15 text-red-700 dark:text-red-300"
                           : item.tone === "warning"
                           ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          : "bg-accent/15 text-accent";
+                          : "bg-[#713AC7]/15 dark:bg-[#B788FF]/15 text-accent";
 
                       return (
                         <li key={item.key}>

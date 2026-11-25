@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/tenant.actions";
 import { SearchInput } from "@/components/ui/search-input";
 import { DataTable } from "@/components/ui/data-table";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AlertBanner } from "@/components/ui/alert-banner";
@@ -168,7 +169,10 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
                       data-label="Nome"
                       className="py-3.5 px-5 font-semibold text-foreground"
                     >
-                      {tenant.name}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <CompanyAvatar name={tenant.name} size="xs" />
+                        <span className="truncate">{tenant.name}</span>
+                      </div>
                     </td>
                     <td
                       data-label="Slug"

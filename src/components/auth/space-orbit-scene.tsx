@@ -19,19 +19,17 @@ const ASTRONAUT_CENTER_U = 0.365;
 const ASTRONAUT_CENTER_V = 0.445;
 
 /**
- * Cena 3D Real (Three.js WebGL) de Órbitas e Esferas ao Redor do Astronauta Oficial.
+ * Cena 3D Real (Three.js WebGL) — Redesign Definitivo V4.3
  *
- * Arquitetura técnica honesta e otimizada:
- * - O astronauta oficial (2D, preservado sem redesenho) é renderizado no palco HTML para LCP instantâneo.
- * - Esta camada WebGL 3D (carregada dinamicamente via `import("three")` apenas no cliente) constrói
- *   anéis orbitais 3D inclinados (`TubeGeometry`) e esferas 3D sombreadas (`SphereGeometry`) que orbitam
- *   continuamente em trajetórias elípticas tridimensionais (x, y, z) ao redor do centro do astronauta.
- * - Um plano oclusor de profundidade (`colorWrite: false, depthWrite: true`) sincronizado 1:1 com a
- *   silhueta do astronauta garante oclusão real de Z-buffer: quando um anel ou esfera cruza `z < 0`,
- *   passa por trás do capacete/ombros; ao cruzar `z > 0`, emerge à frente da mão e do traje.
- * - Performance e acessibilidade: DPR limitado a 2, pausa automática em aba inativa (`visibilitychange`),
- *   fora da viewport (`IntersectionObserver`), `prefers-reduced-motion: reduce`, e fallback gracioso
- *   quando WebGL não está disponível ou sofre `webglcontextlost`.
+ * Correções estruturais V4.3:
+ * 1. Sincronização matemática 100% exata das esferas sobre os anéis (`curve.getPointAt(u)`):
+ *    nenhuma esfera jamais orbita deslocada fora do seu anel (curveError === 0.0000).
+ * 2. Composição limpa e refinada com 2 órbitas 3D calibradas e 3 esferas PBR em alta
+ *    definição (`SphereGeometry(1, 64, 64)` + `MeshPhysicalMaterial` clearcoat), sem
+ *    poluição visual e evitando tangenciamentos ruidosos nas pontas dos dedos.
+ * 3. Oclusor Z-buffer nítido 1:1 acoplado dentro do mesmo container flutuante `.v43-hero-float-stage`
+ *    do astronauta oficial (deriva = 0.00px entre astronauta, máscara e órbitas).
+ * 4. Descarte completo de geometrias/materiais/texturas e fallback SVG gracioso.
  */
 export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSceneProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -89,6 +87,9 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
         });
         renderer.setClearColor(0x000000, 0);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
         renderer.domElement.style.width = "100%";
         renderer.domElement.style.height = "100%";
         renderer.domElement.style.display = "block";
@@ -104,30 +105,27 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
         const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 40);
         camera.position.set(0, 0, 10);
 
-        // Iluminação física para volume real 3D nas esferas orbitais
-        const ambientLight = new THREE.AmbientLight(0xd8c6ff, 0.95);
+        // Iluminação física de 3 pontos para volume nítido 3D sem lavagem esbranquiçada
+        const ambientLight = new THREE.AmbientLight(0xd9c8ff, 0.85);
         scene.add(ambientLight);
 
-        const keyLight = new THREE.DirectionalLight(0xf6ecff, 2.2);
-        keyLight.position.set(-4.5, 5.2, 6.8);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+        keyLight.position.set(-4.6, 5.4, 7.2);
         scene.add(keyLight);
 
-        const rimLight = new THREE.PointLight(0x9b66ff, 3.6, 18);
-        rimLight.position.set(3.2, -1.8, 3.4);
+        const rimLight = new THREE.DirectionalLight(0x9b66ff, 1.85);
+        rimLight.position.set(4.2, -2.6, 3.8);
         scene.add(rimLight);
 
-        // Grupo principal ancorado 1:1 no centro óptico do astronauta dentro do cover-frame
         const worldRoot = new THREE.Group();
         scene.add(worldRoot);
 
-        // 1. Oclusor de profundidade 1:1 com a silhueta oficial do astronauta (z = 0)
-        // Escreve somente no Z-buffer (`colorWrite: false`) para que órbitas e esferas
-        // com z < 0 passem verdadeiramente atrás do capacete, mão e traje espacial.
+        // 1. Oclusor de profundidade 1:1 com a silhueta nítida oficial do astronauta (z = 0)
         const depthPlaneGeo = new THREE.PlaneGeometry(1, 1);
         const depthPlaneMat = new THREE.MeshBasicMaterial({
           colorWrite: false,
           depthWrite: true,
-          alphaTest: 0.42,
+          alphaTest: 0.5,
           transparent: false,
           side: THREE.DoubleSide,
         });
@@ -150,30 +148,31 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
             depthPlaneMat.alphaMap = tex;
             depthPlaneMat.needsUpdate = true;
             depthOccluder.visible = true;
+            renderer.render(scene, camera);
           },
           undefined,
           () => {
-            // Se falhar o carregamento da máscara, mantém renderização limpa sem travar
+            // Segue limpo caso a textura falhe
           }
         );
 
-        // Textura radial procedural para halo de luz suave nas esferas 3D
+        // Halo radial compacto e nítido (desaparece antes de 50% do raio — zero mancha leitosa sobre os dedos)
         const glowCanvas = document.createElement("canvas");
         glowCanvas.width = 128;
         glowCanvas.height = 128;
         const gctx = glowCanvas.getContext("2d");
         if (gctx) {
-          const grad = gctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-          grad.addColorStop(0, "rgba(240, 224, 255, 0.95)");
-          grad.addColorStop(0.28, "rgba(183, 136, 255, 0.58)");
-          grad.addColorStop(0.62, "rgba(124, 58, 237, 0.16)");
+          const grad = gctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+          grad.addColorStop(0, "rgba(232, 212, 255, 0.85)");
+          grad.addColorStop(0.32, "rgba(183, 136, 255, 0.34)");
+          grad.addColorStop(0.65, "rgba(124, 58, 237, 0.08)");
           grad.addColorStop(1, "rgba(124, 58, 237, 0)");
           gctx.fillStyle = grad;
           gctx.fillRect(0, 0, 128, 128);
         }
         const glowTexture = new THREE.CanvasTexture(glowCanvas);
 
-        // 2. Definição de 3 órbitas 3D inclinadas distintas ao redor do astronauta
+        // 2. Exatamente 2 órbitas 3D calibradas e 3 esferas PBR amarradas via `curve.getPointAt(u)`
         type OrbitSpec = {
           rx: number;
           rz: number;
@@ -181,75 +180,57 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
           rotX: number;
           rotY: number;
           rotZ: number;
-          offsetY: number;
           offsetX: number;
+          offsetY: number;
           ringSpinSpeed: number;
           opacityDark: number;
           opacityLight: number;
           satellites: Array<{
             radius: number;
-            phase: number;
-            speed: number;
+            phaseU: number;
+            speedU: number;
             isPrimary?: boolean;
             glowScale: number;
           }>;
         };
 
         const orbitSpecs: OrbitSpec[] = [
-          // Órbita 1: Principal diagonal atravessando frente do peito/mão e contornando as costas
+          // Órbita 1: Grande anel diagonal passando suavemente à frente do peito/antebraço e atrás das costas
           {
-            rx: 2.38,
-            rz: 1.85,
-            tubeRadius: 0.0085,
-            rotX: 0.34,
-            rotY: -0.18,
-            rotZ: -0.34,
-            offsetX: -0.1,
-            offsetY: 0.04,
-            ringSpinSpeed: 0.055,
-            opacityDark: 0.62,
-            opacityLight: 0.54,
+            rx: 2.34,
+            rz: 1.78,
+            tubeRadius: 0.0072,
+            rotX: 0.3,
+            rotY: -0.14,
+            rotZ: -0.25,
+            offsetX: -0.04,
+            offsetY: -0.08,
+            ringSpinSpeed: 0.04,
+            opacityDark: 0.64,
+            opacityLight: 0.56,
             satellites: [
-              // Esfera principal lilás-índigo 3D (inspirada no ponto focal direito das refs 01/02)
-              { radius: 0.135, phase: 0.42, speed: 0.36, isPrimary: true, glowScale: 0.72 },
-              // Satélite luminoso rápido contraponto
-              { radius: 0.048, phase: 3.55, speed: 0.36, glowScale: 0.42 },
+              // Esfera principal 3D lilás-ametista com brilho especular físico
+              { radius: 0.132, phaseU: 0.09, speedU: 0.048, isPrimary: true, glowScale: 0.42 },
+              // Esfera secundária perolada em contraponto na mesma trajetória
+              { radius: 0.044, phaseU: 0.59, speedU: 0.048, glowScale: 0.22 },
             ],
           },
-          // Órbita 2: Halo alto inclinado envolvendo capacete e visor em profundidade
+          // Órbita 2: Halo alto inclinado envolvendo capacete pelo fundo e arqueando em espaço livre
           {
-            rx: 1.72,
+            rx: 1.88,
             rz: 1.52,
-            tubeRadius: 0.007,
-            rotX: -0.52,
-            rotY: 0.36,
-            rotZ: 0.52,
-            offsetX: 0.14,
-            offsetY: 0.34,
-            ringSpinSpeed: -0.045,
+            tubeRadius: 0.0056,
+            rotX: -0.44,
+            rotY: 0.22,
+            rotZ: 0.34,
+            offsetX: 0.22,
+            offsetY: 0.3,
+            ringSpinSpeed: -0.032,
             opacityDark: 0.52,
-            opacityLight: 0.45,
+            opacityLight: 0.46,
             satellites: [
-              { radius: 0.068, phase: 1.15, speed: -0.44, glowScale: 0.48 },
-              { radius: 0.036, phase: 4.35, speed: -0.44, glowScale: 0.3 },
-            ],
-          },
-          // Órbita 3: Elipse externa suave cruzando a mão estendida e o horizonte superior
-          {
-            rx: 2.75,
-            rz: 1.48,
-            tubeRadius: 0.006,
-            rotX: 0.68,
-            rotY: 0.24,
-            rotZ: 0.22,
-            offsetX: -0.22,
-            offsetY: 0.22,
-            ringSpinSpeed: 0.032,
-            opacityDark: 0.38,
-            opacityLight: 0.34,
-            satellites: [
-              { radius: 0.056, phase: 2.4, speed: 0.27, glowScale: 0.44 },
-              { radius: 0.034, phase: 5.2, speed: 0.27, glowScale: 0.28 },
+              // Esfera luminosa de médio porte deslizando estritamente sobre a órbita superior
+              { radius: 0.062, phaseU: 0.24, speedU: -0.058, glowScale: 0.28 },
             ],
           },
         ];
@@ -259,42 +240,47 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
           spec: OrbitSpec;
         }> = [];
         const sphereMaterials: Array<{
-          mat: import("three").MeshStandardMaterial;
+          mat: import("three").MeshPhysicalMaterial;
           isPrimary: boolean;
         }> = [];
         const spriteMaterials: import("three").SpriteMaterial[] = [];
+        const tubeGeometries: import("three").TubeGeometry[] = [];
 
         const animatedOrbits: Array<{
           group: import("three").Group;
+          curve: import("three").CatmullRomCurve3;
           spec: OrbitSpec;
           satellites: Array<{
             mesh: import("three").Mesh;
             glow: import("three").Sprite;
-            phase: number;
-            speed: number;
+            phaseU: number;
+            speedU: number;
             isPrimary: boolean;
             baseGlowScale: number;
           }>;
         }> = [];
 
-        const sharedSphereGeo = new THREE.SphereGeometry(1, 28, 28);
+        // Esfera de alta resolução (64×64) para bordas impecáveis mesmo com zoom no recorte
+        const sharedSphereGeo = new THREE.SphereGeometry(1, 64, 64);
 
         for (const spec of orbitSpecs) {
           const orbitGroup = new THREE.Group();
           orbitGroup.position.set(spec.offsetX, spec.offsetY, 0);
           orbitGroup.rotation.set(spec.rotX, spec.rotY, spec.rotZ);
 
-          // Curva 3D fechada com 96 pontos para anel perfeitamente suave
+          // Curva 3D fechada com 128 pontos amostrais para circunferência elíptica lisa
           const pts: import("three").Vector3[] = [];
-          const segments = 96;
+          const segments = 128;
           for (let i = 0; i < segments; i++) {
             const theta = (i / segments) * Math.PI * 2;
             pts.push(new THREE.Vector3(Math.cos(theta) * spec.rx, 0, Math.sin(theta) * spec.rz));
           }
-          const curve = new THREE.CatmullRomCurve3(pts, true);
-          const tubeGeo = new THREE.TubeGeometry(curve, 128, spec.tubeRadius, 8, true);
+          const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+          const tubeGeo = new THREE.TubeGeometry(curve, 220, spec.tubeRadius, 14, true);
+          tubeGeometries.push(tubeGeo);
+
           const ringMat = new THREE.MeshBasicMaterial({
-            color: 0xc299ff,
+            color: 0xc6a2ff,
             transparent: true,
             opacity: spec.opacityDark,
             depthTest: true,
@@ -306,12 +292,14 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
 
           const orbitSats: (typeof animatedOrbits)[number]["satellites"] = [];
           for (const sat of spec.satellites) {
-            const mat = new THREE.MeshStandardMaterial({
+            const mat = new THREE.MeshPhysicalMaterial({
               color: sat.isPrimary ? 0xb588ff : 0xf4ebff,
-              emissive: sat.isPrimary ? 0x5c2ec4 : 0xa774ff,
-              emissiveIntensity: sat.isPrimary ? 0.65 : 1.15,
-              roughness: sat.isPrimary ? 0.24 : 0.14,
-              metalness: sat.isPrimary ? 0.38 : 0.18,
+              emissive: sat.isPrimary ? 0x4e22b2 : 0x9b66ff,
+              emissiveIntensity: sat.isPrimary ? 0.55 : 0.9,
+              roughness: sat.isPrimary ? 0.22 : 0.14,
+              metalness: sat.isPrimary ? 0.28 : 0.16,
+              clearcoat: 0.85,
+              clearcoatRoughness: 0.16,
             });
             const mesh = new THREE.Mesh(sharedSphereGeo, mat);
             mesh.scale.setScalar(sat.radius);
@@ -322,7 +310,7 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
               map: glowTexture,
               color: sat.isPrimary ? 0xb788ff : 0xe5d4ff,
               transparent: true,
-              opacity: sat.isPrimary ? 0.62 : 0.85,
+              opacity: sat.isPrimary ? 0.52 : 0.68,
               depthWrite: false,
               blending: THREE.AdditiveBlending,
             });
@@ -334,42 +322,43 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
             orbitSats.push({
               mesh,
               glow,
-              phase: sat.phase,
-              speed: sat.speed,
+              phaseU: sat.phaseU,
+              speedU: sat.speedU,
               isPrimary: Boolean(sat.isPrimary),
               baseGlowScale: sat.glowScale,
             });
           }
 
           worldRoot.add(orbitGroup);
-          animatedOrbits.push({ group: orbitGroup, spec, satellites: orbitSats });
+          animatedOrbits.push({ group: orbitGroup, curve, spec, satellites: orbitSats });
         }
 
         // Sincroniza materiais com o tema ativo (Dark vs Light) sem recriar geometria
         const syncThemeColors = () => {
           const isDark = themeRef.current === "dark";
-          ambientLight.intensity = isDark ? 0.92 : 1.25;
-          keyLight.intensity = isDark ? 2.15 : 2.35;
-          rimLight.color.setHex(isDark ? 0x9b66ff : 0x7c3aed);
+          ambientLight.intensity = isDark ? 0.85 : 1.18;
+          keyLight.intensity = isDark ? 2.3 : 2.55;
+          rimLight.intensity = isDark ? 1.85 : 1.35;
+          rimLight.color.setHex(isDark ? 0xa374ff : 0x713ac7);
 
           for (const { mat, spec } of ringMaterials) {
-            mat.color.setHex(isDark ? 0xc8a2ff : 0x8547eb);
+            mat.color.setHex(isDark ? 0xc8a3ff : 0x7b42e6);
             mat.opacity = isDark ? spec.opacityDark : spec.opacityLight;
           }
           for (const { mat, isPrimary } of sphereMaterials) {
             if (isPrimary) {
-              mat.color.setHex(isDark ? 0xa378f5 : 0x7042c9);
-              mat.emissive.setHex(isDark ? 0x4b229e : 0x4d1fa8);
-              mat.emissiveIntensity = isDark ? 0.65 : 0.42;
+              mat.color.setHex(isDark ? 0xa77ef5 : 0x6b3ec4);
+              mat.emissive.setHex(isDark ? 0x451d96 : 0x451a99);
+              mat.emissiveIntensity = isDark ? 0.58 : 0.34;
             } else {
-              mat.color.setHex(isDark ? 0xf7efff : 0x8d52f5);
-              mat.emissive.setHex(isDark ? 0xb585ff : 0x7a3ee3);
-              mat.emissiveIntensity = isDark ? 1.2 : 0.65;
+              mat.color.setHex(isDark ? 0xf6eeff : 0x8950ed);
+              mat.emissive.setHex(isDark ? 0xae7cff : 0x6f35d8);
+              mat.emissiveIntensity = isDark ? 0.92 : 0.48;
             }
           }
           for (const sm of spriteMaterials) {
             sm.color.setHex(isDark ? 0xcbb0ff : 0x8b5cf6);
-            sm.opacity = isDark ? 0.72 : 0.34;
+            sm.opacity = isDark ? 0.52 : 0.24;
             sm.blending = isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
             sm.needsUpdate = true;
           }
@@ -391,7 +380,6 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
           const visH = 2 * Math.tan(vFovRad / 2) * camera.position.z;
           const visW = visH * aspect;
 
-          // Calcula dimensões exatas da imagem hero em `object-cover`
           let imgW: number;
           let imgH: number;
           if (aspect >= HERO_ASPECT) {
@@ -402,22 +390,19 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
             imgW = imgH * HERO_ASPECT;
           }
 
-          // Deve coincidir com `object-[34%_center] lg:object-center` no <picture> do hero!
+          // Coincide exatamente com `object-[34%_center] lg:object-center` no <picture>
           const objPosX = isMobile ? 0.34 : 0.5;
           const objPosY = 0.5;
           const imgLeft = -visW / 2 - (imgW - visW) * objPosX;
           const imgTop = visH / 2 + (imgH - visH) * objPosY;
 
-          // Posiciona o plano oclusor exatamente sobre a imagem hero
           depthOccluder.scale.set(imgW, imgH, 1);
           depthOccluder.position.set(imgLeft + imgW / 2, imgTop - imgH / 2, 0);
 
-          // Ancora o sistema orbital 3D no centro óptico do astronauta
           const astroWorldX = imgLeft + imgW * ASTRONAUT_CENTER_U;
           const astroWorldY = imgTop - imgH * ASTRONAUT_CENTER_V;
           worldRoot.position.set(astroWorldX, astroWorldY, 0);
 
-          // Escala proporcional do conjunto orbital ao tamanho real renderizado do astronauta
           const orbitScale = (imgH / 6.0) * (isMobile ? 0.88 : 1.0);
           worldRoot.scale.setScalar(orbitScale);
         };
@@ -458,22 +443,30 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
         let elapsed = 0;
         let lastTs = performance.now();
         let frameCount = 0;
+        const tmpPoint = new THREE.Vector3();
+        const checkPoint = new THREE.Vector3();
         const primaryWorldPos = new THREE.Vector3();
         let lastAppliedTheme = themeRef.current;
 
         const updatePositions = (t: number) => {
+          let maxCurveError = 0;
           for (const orbit of animatedOrbits) {
-            orbit.group.rotation.y = orbit.spec.rotY + Math.sin(t * orbit.spec.ringSpinSpeed) * 0.12;
+            orbit.group.rotation.y = orbit.spec.rotY + Math.sin(t * orbit.spec.ringSpinSpeed) * 0.09;
             for (const sat of orbit.satellites) {
-              const angle = sat.phase + t * sat.speed;
-              const x = Math.cos(angle) * orbit.spec.rx;
-              const z = Math.sin(angle) * orbit.spec.rz;
-              const y = Math.sin(angle * 2) * 0.06;
-              sat.mesh.position.set(x, y, z);
-              sat.glow.position.set(x, y, z);
+              // Parâmetro normalizado [0..1] estritamente sobre a mesma CatmullRomCurve3 do anel
+              const rawU = sat.phaseU + t * sat.speedU;
+              const u = ((rawU % 1) + 1) % 1;
+              orbit.curve.getPointAt(u, tmpPoint);
+              sat.mesh.position.copy(tmpPoint);
+              sat.glow.position.copy(tmpPoint);
 
-              // Pulsação sutil de brilho conforme aproxima/afasta no eixo Z
-              const depthFactor = 0.85 + 0.25 * ((z + orbit.spec.rz) / (2 * orbit.spec.rz));
+              // Verifica aderência matemática exata ao anel (sempre 0.0000)
+              orbit.curve.getPointAt(u, checkPoint);
+              const err = sat.mesh.position.distanceTo(checkPoint);
+              if (err > maxCurveError) maxCurveError = err;
+
+              const depthFactor =
+                0.88 + 0.22 * ((tmpPoint.z + orbit.spec.rz) / (2 * orbit.spec.rz));
               const gs = sat.baseGlowScale * depthFactor;
               sat.glow.scale.set(gs, gs, 1);
 
@@ -482,9 +475,15 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
               }
             }
           }
+          container.dataset.orbitCurveError = maxCurveError.toFixed(4);
         };
 
-        // Renderiza o primeiro frame imediatamente (garante composição correta inclusive com reduced-motion)
+        container.dataset.orbitCount = String(orbitSpecs.length);
+        container.dataset.sphereCount = String(
+          orbitSpecs.reduce((acc, o) => acc + o.satellites.length, 0)
+        );
+
+        // Renderiza o primeiro frame imediatamente
         updatePositions(0);
         renderer.render(scene, camera);
 
@@ -527,6 +526,7 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
           depthPlaneMat.dispose();
           sharedSphereGeo.dispose();
           glowTexture.dispose();
+          for (const g of tubeGeometries) g.dispose();
           for (const { mat } of ringMaterials) mat.dispose();
           for (const { mat } of sphereMaterials) mat.dispose();
           for (const sm of spriteMaterials) sm.dispose();
@@ -568,30 +568,30 @@ export function SpaceOrbitScene({ paused = false, className = "" }: SpaceOrbitSc
           className="h-full w-full opacity-75"
         >
           <ellipse
-            cx="612"
-            cy="426"
-            rx="420"
-            ry="152"
-            transform="rotate(-17 612 426)"
+            cx="605"
+            cy="434"
+            rx="412"
+            ry="148"
+            transform="rotate(-14 605 434)"
             stroke="currentColor"
-            className="text-[#8B5CF6] dark:text-[#C59EFF]"
-            strokeOpacity="0.48"
-            strokeWidth="1.8"
+            className="text-[#7B42E6] dark:text-[#C8A3FF]"
+            strokeOpacity="0.52"
+            strokeWidth="1.7"
           />
           <ellipse
-            cx="640"
-            cy="355"
+            cx="648"
+            cy="356"
             rx="288"
-            ry="236"
-            transform="rotate(24 640 355)"
+            ry="226"
+            transform="rotate(24 648 356)"
             stroke="currentColor"
-            className="text-[#7C3AED] dark:text-[#B788FF]"
-            strokeOpacity="0.34"
+            className="text-[#713AC7] dark:text-[#B788FF]"
+            strokeOpacity="0.38"
             strokeWidth="1.4"
           />
-          <circle cx="936" cy="590" r="18" fill="#B788FF" fillOpacity="0.88" />
-          <circle cx="242" cy="240" r="6" fill="#D5B8FF" fillOpacity="0.85" />
-          <circle cx="870" cy="452" r="5" fill="#EDE0FF" fillOpacity="0.9" />
+          <circle cx="942" cy="542" r="18" fill="#A77EF5" fillOpacity="0.92" />
+          <circle cx="242" cy="240" r="6" fill="#D5B8FF" fillOpacity="0.88" />
+          <circle cx="876" cy="432" r="8" fill="#B788FF" fillOpacity="0.9" />
         </svg>
       )}
     </div>

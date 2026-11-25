@@ -5,8 +5,8 @@ import {
   ExternalLink,
   UserPlus,
   Settings,
-  Building2,
 } from "lucide-react";
+import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { MembershipRole } from "@/types/database.types";
@@ -14,11 +14,12 @@ import type { MembershipRole } from "@/types/database.types";
 interface DashboardBannerProps {
   tenantName: string;
   tenantSlug: string;
-  monogram: string;
+  monogram?: string;
+  logoUrl?: string | null;
   segmentTag: string;
   role: "platform_admin" | MembershipRole;
   userFirstName: string;
-  brandFillColor: string;
+  brandFillColor?: string;
   retailActive: boolean;
   storeSlug?: string;
   publishedProductsCount: number;
@@ -30,18 +31,18 @@ interface DashboardBannerProps {
 }
 
 /**
- * Cabeçalho Executivo do Painel Interno — Redesign Definitivo V4 (Refs 06 & 07).
+ * Cabeçalho Executivo do Painel Interno — Redesign Definitivo V4.3 (Refs 06 & 07).
  * - Saudação editorial limpa ("Olá, <Nome>.") + traço lilás institucional +
- *   identificação real da empresa ativa, badges RBAC/status e ações contextuais reais.
+ *   identificação real da empresa ativa com `CompanyAvatar` (ícone business oficial,
+ *   jamais iniciais AD/VD), badges RBAC/status e ações contextuais reais.
  */
 export function DashboardBanner({
   tenantName,
   tenantSlug,
-  monogram,
+  logoUrl,
   segmentTag,
   role,
   userFirstName,
-  brandFillColor,
   retailActive,
   storeSlug,
   canManageProducts,
@@ -120,13 +121,8 @@ export function DashboardBanner({
 
       {/* Linha 2: Faixa limpa de contexto do estabelecimento ativo (preserva heading + slug + RBAC) */}
       <div className="rounded-2xl border border-surface-border bg-surface/90 backdrop-blur-md px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center font-mono text-xs font-bold text-white shrink-0 shadow-xs"
-            style={{ backgroundColor: brandFillColor }}
-          >
-            {monogram || <Building2 className="w-4 h-4" />}
-          </div>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <CompanyAvatar logoUrl={logoUrl} name={tenantName} size="md" />
           <div className="min-w-0">
             <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
               <h1 className="font-display text-base sm:text-lg font-bold tracking-[-0.02em] text-foreground truncate">

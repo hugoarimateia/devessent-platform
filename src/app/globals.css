@@ -352,6 +352,31 @@ dialog::backdrop {
   .login-spinner {
     animation: v4LoginSpin 0.8s linear infinite;
   }
+
+  .v43-hero-float-stage {
+    animation: v43AstronautFloat 8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  }
+
+  .v43-hero-float-stage.v43-hero-float-paused {
+    animation-play-state: paused;
+  }
+}
+
+/* Flutuação contínua em gravidade zero sincronizada (Hero + Máscara + Órbitas 3D) */
+.v43-hero-float-stage {
+  transform: scale(1.032) translate3d(0, 0, 0);
+  transform-origin: 36.5% 46%;
+  will-change: transform;
+}
+
+@keyframes v43AstronautFloat {
+  0%,
+  100% {
+    transform: scale(1.032) translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.032) translate3d(0, -7px, 0) rotate(0.42deg);
+  }
 }
 
 /* Autofill customizado preservando contraste e anel de foco (modern-web-guidance) */

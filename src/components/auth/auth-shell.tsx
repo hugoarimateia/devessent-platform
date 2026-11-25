@@ -141,56 +141,64 @@ export function AuthShell({ children }: AuthShellProps) {
         data-login-state={isPanelOpen ? "expanded" : "initial"}
         className="relative min-h-[100svh] w-full overflow-x-clip bg-[#F8F3FB] dark:bg-[#090612] text-[#140C24] dark:text-[#F6F2FF] flex flex-col justify-between"
       >
-        {/* ================= CAMADA 1: ARTE OFICIAL DO ASTRONAUTA + HORIZONTE (PRESERVADA) ================= */}
+        {/* ================= CAMADAS 1 & 2 SINCRONIZADAS: PALCO FLUTUANTE (ARTE OFICIAL + ÓRBITAS 3D) ================= */}
         <div
           aria-hidden="true"
           className="pointer-events-none select-none absolute inset-0 z-[1] overflow-hidden"
         >
-          {/* Versão Light Oficial (02_LOGIN_LIGHT_EXATO_SEM_REDESENHO — traje branco/prata) */}
-          <picture className="block h-full w-full dark:hidden">
-            <source srcSet="/images/auth/login-hero-light.webp" type="image/webp" />
-            <img
-              src="/images/auth/login-hero-light.png"
-              alt=""
-              width={1672}
-              height={941}
-              fetchPriority="high"
-              decoding="async"
-              draggable={false}
-              className="h-full w-full object-cover object-[34%_center] lg:object-center"
-            />
-          </picture>
+          <div
+            data-astronaut-float-stage="true"
+            data-float-paused={String(isOrbitPaused)}
+            className={`v43-hero-float-stage relative h-full w-full ${
+              isOrbitPaused ? "v43-hero-float-paused" : ""
+            }`}
+          >
+            {/* Versão Light Oficial (02_LOGIN_LIGHT_EXATO_SEM_REDESENHO — traje branco/prata) */}
+            <picture className="block h-full w-full dark:hidden">
+              <source srcSet="/images/auth/login-hero-light.webp" type="image/webp" />
+              <img
+                src="/images/auth/login-hero-light.png"
+                alt=""
+                width={1672}
+                height={941}
+                fetchPriority="high"
+                decoding="async"
+                draggable={false}
+                className="h-full w-full object-cover object-[34%_center] lg:object-center"
+              />
+            </picture>
 
-          {/* Versão Dark Oficial (01_LOGIN_DARK_EXATO_SEM_REDESENHO — traje espacial escuro) */}
-          <picture className="hidden h-full w-full dark:block">
-            <source srcSet="/images/auth/login-hero-dark.webp" type="image/webp" />
-            <img
-              src="/images/auth/login-hero-dark.png"
-              alt=""
-              width={1672}
-              height={941}
-              fetchPriority="high"
-              decoding="async"
-              draggable={false}
-              className="h-full w-full object-cover object-[34%_center] lg:object-center"
-            />
-          </picture>
+            {/* Versão Dark Oficial (01_LOGIN_DARK_EXATO_SEM_REDESENHO — traje espacial escuro) */}
+            <picture className="hidden h-full w-full dark:block">
+              <source srcSet="/images/auth/login-hero-dark.webp" type="image/webp" />
+              <img
+                src="/images/auth/login-hero-dark.png"
+                alt=""
+                width={1672}
+                height={941}
+                fetchPriority="high"
+                decoding="async"
+                draggable={false}
+                className="h-full w-full object-cover object-[34%_center] lg:object-center"
+              />
+            </picture>
+
+            {/* Camada 3D WebGL compartilhando exatamente o mesmo transform layer (0.00px de deriva) */}
+            <SpaceOrbitScene paused={isOrbitPaused} />
+          </div>
 
           {/* Scrim suave apenas no mobile quando o card está expandido para máxima legibilidade */}
           {isPanelOpen && (
-            <div className="lg:hidden absolute inset-0 bg-[#F8F3FB]/60 dark:bg-[#090612]/65 backdrop-blur-[2px] transition-opacity duration-300" />
+            <div className="lg:hidden absolute inset-0 z-[6] bg-[#F8F3FB]/60 dark:bg-[#090612]/65 backdrop-blur-[2px] transition-opacity duration-300" />
           )}
         </div>
-
-        {/* ================= CAMADA 2: ÓRBITAS E ESFERAS 3D REAIS (THREE.JS + OCLUSÃO) ================= */}
-        <SpaceOrbitScene paused={isOrbitPaused} />
 
         {/* ================= CAMADA 3: TOPBAR MINIMALISTA OFICIAL (REFS 01 & 02) ================= */}
         <header className="relative z-30 w-full px-5 sm:px-8 lg:px-14 pt-5 sm:pt-7 pb-3">
           <div className="mx-auto max-w-[1600px] flex items-center justify-between gap-4">
             {/* Esquerda: Logotipo oficial imutável + separador + PLATFORM */}
             <Link
-              href="/login"
+              href={pathname === "/" ? "/" : "/login"}
               onClick={(e) => {
                 if (isLoginRoute && isPanelOpen) {
                   e.preventDefault();
@@ -356,10 +364,10 @@ export function AuthShell({ children }: AuthShellProps) {
               onClick={() => setIsOrbitPaused((prev) => !prev)}
               aria-label={
                 isOrbitPaused
-                  ? "Retomar animação das órbitas 3D"
-                  : "Pausar animação das órbitas 3D"
+                  ? "Retomar animação"
+                  : "Pausar animação"
               }
-              title={isOrbitPaused ? "Retomar órbitas 3D" : "Pausar órbitas 3D"}
+              title={isOrbitPaused ? "Retomar animação do astronauta e órbitas" : "Pausar animação do astronauta e órbitas"}
               className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-[#21152F]/15 dark:border-white/15 bg-white/75 dark:bg-[#140E22]/80 backdrop-blur-md text-[11px] font-medium text-[#4A3D61] dark:text-[#C8BFE0]/85 hover:text-[#140C24] dark:hover:text-white hover:border-[#7C3AED]/40 dark:hover:border-[#B788FF]/45 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
             >
               {isOrbitPaused ? (
@@ -368,7 +376,7 @@ export function AuthShell({ children }: AuthShellProps) {
                 <Pause className="w-3 h-3" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">
-                {isOrbitPaused ? "Retomar órbitas" : "Pausar órbitas"}
+                {isOrbitPaused ? "Retomar animação" : "Pausar animação"}
               </span>
             </button>
           </div>
