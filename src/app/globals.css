@@ -362,7 +362,7 @@ dialog::backdrop {
   }
 }
 
-/* Flutuação contínua em gravidade zero sincronizada (Hero + Máscara + Órbitas 3D) */
+/* Flutuação contínua isolada em gravidade zero para o hero oficial (CSS puro, sem WebGL/órbitas) */
 .v43-hero-float-stage {
   transform: scale(1.032) translate3d(0, 0, 0);
   transform-origin: 36.5% 46%;

@@ -6,8 +6,8 @@ import { resolveSandboxPassword } from "../../sandbox-data/fixtures/users";
 const ARTIFACT_DIR = "C:/Users/hugoa/.gemini/antigravity/brain/3c653b81-8bb6-4041-932c-bc5ef43ab6fd";
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), "docs/screenshots");
 
-test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Identidade Visual Oficial V4.3", () => {
-  test("1. Página inicial (/) exibe entrada oficial Astronauta Estado A, revela formulário no clique em Entrar e alterna Claro/Escuro sem vazamento", async ({
+test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Hero Minimalista V4.4", () => {
+  test("1. Página inicial (/) exibe hero minimalista flutuante sem órbitas/WebGL, revela formulário no clique em Entrar e alterna Claro/Escuro", async ({
     page,
   }) => {
     fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
@@ -26,13 +26,15 @@ test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Identidade Visual Oficia
 
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // Valida presença da experiência oficial do Astronauta em / no Estado A (0 inputs de login visíveis)
+    // Valida presença da experiência oficial do Astronauta em / no Estado A sem órbitas/WebGL
     await expect(page.locator('[data-devessent-shell="auth"]')).toHaveAttribute(
       "data-login-state",
       "initial"
     );
     await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
     await expect(page.locator('[data-astronaut-float-stage="true"]')).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("[data-orbit-engine]")).toHaveCount(0);
 
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).toContain("DevEssent");
@@ -86,7 +88,7 @@ test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Identidade Visual Oficia
     // Valida revelação do Estado B ao clicar em Entrar diretamente em / (sem recarregar)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "Tema Escuro" }).click();
-    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.locator('[data-devessent-shell="auth"]')).toHaveAttribute(
       "data-login-state",
       "expanded"
@@ -105,7 +107,7 @@ test.describe("DEVESSENT ENTRY & WORKSPACE BRANDING — Identidade Visual Oficia
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
     // Faz login com credencial do cofre local de XAMPP ou Sandbox
     const xamppVaultPath = path.resolve(process.cwd(), "local-test/xampp/.credentials.local.json");

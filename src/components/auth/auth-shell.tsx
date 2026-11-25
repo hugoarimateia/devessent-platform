@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { Pause, Play, X, Sparkles, Mail, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { SpaceOrbitScene } from "./space-orbit-scene";
 
 interface AuthShellProps {
   children: React.ReactNode;
@@ -35,15 +34,16 @@ export function useAuthReveal() {
 }
 
 /**
- * Moldura Full-Bleed Oficial — Redesign Definitivo V4 (DevEssent Platform)
+ * Moldura Full-Bleed Oficial — Hero Minimalista V4.4 (DevEssent Platform)
  *
- * - Reproduz com fidelidade exata as referências oficiais 01 (Dark) e 02 (Light)
- *   em HTML/CSS/React acessíveis e responsivos, sem redesenhar o astronauta nem a logo.
- * - Estado A (Inicial em /login): formulário completamente oculto e fora da ordem de foco.
- *   Apenas marca oficial, "Entrar", "Ainda não é um de nós?", astronauta com órbitas 3D reais
- *   em Three.js e assinatura editorial à esquerda.
+ * - Reproduz com fidelidade exata as referências oficiais Dark e Light em
+ *   HTML/CSS/React acessíveis e responsivos, sem redesenhar o astronauta nem a logo.
+ * - Estado A (Inicial em `/` e `/login`): formulário oculto e fora da ordem de foco;
+ *   exibe apenas a arte oficial do astronauta em flutuação contínua por CSS
+ *   (`.v43-hero-float-stage`, zero WebGL / zero órbitas), marca oficial,
+ *   "Entrar", "Ainda não é um de nós?", seletor de tema e assinatura editorial.
  * - Estado B (Ao clicar em "Entrar"): card surge à direita com animação de descida em
- *   perspectiva 3D + flutuação suave com amortecimento, movendo foco ao e-mail corporativo.
+ *   perspectiva 3D, movendo foco ao e-mail corporativo.
  * - Rotas de recuperação (/recuperar-senha, /redefinir-senha) abrem diretamente no Estado B.
  * - "Ainda não é um de nós?" abre `<dialog>` nativo acessível (com `closedby="any"` e fallback
  *   Safari) explicando acesso por convite corporativo — sem inventar cadastro público falso.
@@ -57,7 +57,7 @@ export function AuthShell({ children }: AuthShellProps) {
   const [isPanelOpen, setIsPanelOpen] = React.useState(!isLoginRoute);
   const [animGeneration, setAnimGeneration] = React.useState(0);
   const [focusTriggerNonce, setFocusTriggerNonce] = React.useState(0);
-  const [isOrbitPaused, setIsOrbitPaused] = React.useState(false);
+  const [isFloatPaused, setIsFloatPaused] = React.useState(false);
 
   const entrarButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const inviteDialogRef = React.useRef<HTMLDialogElement | null>(null);
@@ -141,16 +141,16 @@ export function AuthShell({ children }: AuthShellProps) {
         data-login-state={isPanelOpen ? "expanded" : "initial"}
         className="relative min-h-[100svh] w-full overflow-x-clip bg-[#F8F3FB] dark:bg-[#090612] text-[#140C24] dark:text-[#F6F2FF] flex flex-col justify-between"
       >
-        {/* ================= CAMADAS 1 & 2 SINCRONIZADAS: PALCO FLUTUANTE (ARTE OFICIAL + ÓRBITAS 3D) ================= */}
+        {/* ================= CAMADA 1: HERO MINIMALISTA OFICIAL EM FLUTUAÇÃO SUAVE (CSS COMPOSITOR) ================= */}
         <div
           aria-hidden="true"
           className="pointer-events-none select-none absolute inset-0 z-[1] overflow-hidden"
         >
           <div
             data-astronaut-float-stage="true"
-            data-float-paused={String(isOrbitPaused)}
+            data-float-paused={String(isFloatPaused)}
             className={`v43-hero-float-stage relative h-full w-full ${
-              isOrbitPaused ? "v43-hero-float-paused" : ""
+              isFloatPaused ? "v43-hero-float-paused" : ""
             }`}
           >
             {/* Versão Light Oficial (02_LOGIN_LIGHT_EXATO_SEM_REDESENHO — traje branco/prata) */}
@@ -182,9 +182,6 @@ export function AuthShell({ children }: AuthShellProps) {
                 className="h-full w-full object-cover object-[34%_center] lg:object-center"
               />
             </picture>
-
-            {/* Camada 3D WebGL compartilhando exatamente o mesmo transform layer (0.00px de deriva) */}
-            <SpaceOrbitScene paused={isOrbitPaused} />
           </div>
 
           {/* Scrim suave apenas no mobile quando o card está expandido para máxima legibilidade */}
@@ -355,28 +352,32 @@ export function AuthShell({ children }: AuthShellProps) {
           </div>
         </main>
 
-        {/* ================= CONTROLE DISCRETO WCAG 2.2.2 DE ANIMAÇÃO 3D ================= */}
+        {/* ================= CONTROLE DISCRETO WCAG 2.2.2 DE ANIMAÇÃO DO HERO ================= */}
         <div className="relative z-30 px-5 sm:px-8 lg:px-14 pb-4 flex items-center justify-between gap-4 pointer-events-none">
-          <span className="sr-only">Cena orbital 3D interativa da DevEssent Platform</span>
+          <span className="sr-only">Hero flutuante oficial da DevEssent Platform</span>
           <div className="ml-auto pointer-events-auto flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsOrbitPaused((prev) => !prev)}
+              onClick={() => setIsFloatPaused((prev) => !prev)}
               aria-label={
-                isOrbitPaused
+                isFloatPaused
                   ? "Retomar animação"
                   : "Pausar animação"
               }
-              title={isOrbitPaused ? "Retomar animação do astronauta e órbitas" : "Pausar animação do astronauta e órbitas"}
+              title={
+                isFloatPaused
+                  ? "Retomar animação de flutuação do astronauta"
+                  : "Pausar animação de flutuação do astronauta"
+              }
               className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-[#21152F]/15 dark:border-white/15 bg-white/75 dark:bg-[#140E22]/80 backdrop-blur-md text-[11px] font-medium text-[#4A3D61] dark:text-[#C8BFE0]/85 hover:text-[#140C24] dark:hover:text-white hover:border-[#7C3AED]/40 dark:hover:border-[#B788FF]/45 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
             >
-              {isOrbitPaused ? (
+              {isFloatPaused ? (
                 <Play className="w-3 h-3" aria-hidden="true" />
               ) : (
                 <Pause className="w-3 h-3" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">
-                {isOrbitPaused ? "Retomar animação" : "Pausar animação"}
+                {isFloatPaused ? "Retomar animação" : "Pausar animação"}
               </span>
             </button>
           </div>
