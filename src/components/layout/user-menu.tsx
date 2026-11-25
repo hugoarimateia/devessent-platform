@@ -77,21 +77,21 @@ export function UserMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         title={`${cleanName} (${user.email})`}
-        className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full border border-surface-border bg-surface hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        className="flex items-center gap-2.5 h-11 pl-1.5 pr-3.5 rounded-full border border-[var(--de-border)] bg-[var(--de-surface)] hover:border-[var(--de-border-strong)] hover:bg-[var(--de-surface-raised)]/65 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--de-focus)] cursor-pointer"
       >
         <UserAvatar name={cleanName} size="sm" />
 
-        <div className="hidden md:block text-left max-w-[144px]">
-          <p className="text-[12.5px] font-semibold text-foreground leading-none truncate">
+        <div className="hidden lg:block text-left max-w-[144px]">
+          <p className="text-[13px] font-medium text-[var(--de-text)] leading-none truncate">
             {cleanName}
           </p>
-          <p className="text-[10.5px] text-foreground-muted leading-tight mt-0.5 truncate">
+          <p className="text-[11px] text-[var(--de-text-muted)] leading-tight mt-0.5 truncate">
             {roleSubtitle}
           </p>
         </div>
 
         <ChevronDown
-          className={`w-3.5 h-3.5 text-foreground-muted transition-transform shrink-0 ${
+          className={`w-3.5 h-3.5 text-[var(--de-text-muted)] transition-transform shrink-0 ${
             open ? "rotate-180" : ""
           }`}
           aria-hidden="true"

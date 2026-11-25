@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import * as React from "react";
 import { Sidebar } from "./sidebar";
@@ -19,13 +20,15 @@ interface AppShellProps {
 }
 
 /**
- * Shell Principal da Plataforma Interna DevEssent (Redesign Definitivo V4).
+ * Shell Principal da Plataforma Interna DevEssent (Layout Aprovado).
  *
  * - Aplica `data-devessent-shell="app"` e `data-theme={resolvedTheme}` exclusivamente
  *   sobre rotas autenticadas (/dashboard/** e /admin/**).
- * - Nunca afeta /login, /recuperar-senha, /redefinir-senha nem vitrines /loja/[slug].
- * - Integra assinatura atmosférica discreta (horizonte orbital sutil no canto superior
- *   direito) inspirada nas direções 06 (Dark) e 07 (Light) sem poluir dados nem tabelas.
+ * - Nunca afeta /, /login, /recuperar-senha, /redefinir-senha nem vitrines /loja/[slug].
+ * - Usa arquiteturalmente 1 único contêiner de scroll primário no desktop (`.de-content`),
+ *   com `.de-topbar` em fluxo normal acima dele para evitar sobreposição em 1300x715+.
+ * - Aplica o horizonte planetário oficial (`/images/horizon-dark-2x.webp`) de forma
+ *   estática e discreta no Dark Mode, sem WebGL nem animações.
  */
 export function AppShell({
   user,
@@ -64,7 +67,7 @@ export function AppShell({
       style={
         tenantBrand ? (tenantBrand.cssVariables as React.CSSProperties) : undefined
       }
-      className="relative min-h-screen bg-background text-foreground flex overflow-x-clip"
+      className="de-shell relative bg-[var(--de-bg)] text-[var(--de-text)] flex overflow-x-clip"
     >
       <Sidebar
         user={user}
@@ -76,46 +79,42 @@ export function AppShell({
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <div className="relative flex-1 flex flex-col min-w-0">
-        {/* Atmosfera sutil de horizonte orbital no topo direito (Refs 06 & 07) */}
+      <div className="de-workspace relative">
+        {/* Atmosfera planetária estática oficial (exclusiva Dark Mode, sem órbitas/WebGL) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 inset-x-0 h-[280px] overflow-hidden z-0"
+          className="pointer-events-none select-none absolute inset-0 overflow-hidden z-0"
         >
-          <div className="absolute -top-28 -right-20 w-[620px] h-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(113,58,199,0.13)_0%,rgba(183,136,255,0.05)_48%,transparent_72%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(183,136,255,0.18)_0%,rgba(113,58,199,0.08)_46%,transparent_72%)]" />
-          <svg
-            viewBox="0 0 640 240"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="absolute top-0 right-0 w-[min(640px,100%)] h-full opacity-55 dark:opacity-75"
-          >
-            <defs>
-              <linearGradient id="de-top-rim" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0" />
-                <stop offset="52%" stopColor="currentColor" stopOpacity="0.42" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0.06" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M120 228 C255 112 435 58 640 44"
-              stroke="url(#de-top-rim)"
-              strokeWidth="1.6"
-              className="text-[#8B5CF6] dark:text-[#C49BFF]"
-            />
-            <path
-              d="M190 236 C330 132 490 88 640 76"
-              stroke="url(#de-top-rim)"
-              strokeWidth="1"
-              strokeOpacity="0.55"
-              className="text-[#713AC7] dark:text-[#B788FF]"
-            />
-            <circle
-              cx="265"
-              cy="126"
-              r="2.4"
-              className="fill-[#713AC7]/75 dark:fill-[#D5B8FF]"
-            />
-          </svg>
+          {resolvedTheme === "dark" ? (
+            <>
+              <img
+                src="/images/horizon-dark-2x.webp"
+                alt=""
+                decoding="async"
+                className="absolute -top-6 -right-10 w-[min(64vw,980px)] h-[360px] object-cover object-[56%_42%] opacity-65"
+                style={{
+                  maskImage:
+                    "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
+                  WebkitMaskImage:
+                    "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
+                }}
+              />
+              <img
+                src="/images/horizon-dark-2x.webp"
+                alt=""
+                decoding="async"
+                className="absolute bottom-0 inset-x-0 w-full h-[155px] object-cover object-[50%_20%] opacity-55"
+                style={{
+                  maskImage:
+                    "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
+                }}
+              />
+            </>
+          ) : (
+            <div className="absolute -top-24 -right-16 w-[620px] h-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,65,170,0.06)_0%,rgba(168,121,226,0.025)_48%,transparent_74%)]" />
+          )}
         </div>
 
         <Topbar
@@ -127,9 +126,9 @@ export function AppShell({
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto px-4 py-6 sm:px-6 sm:py-7 lg:px-8 space-y-6">
-          {children}
-        </main>
+        <div className="de-content relative z-10">
+          <main className="de-content-inner">{children}</main>
+        </div>
       </div>
 
       <MobileNavigation

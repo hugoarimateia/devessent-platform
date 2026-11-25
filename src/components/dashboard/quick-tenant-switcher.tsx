@@ -30,25 +30,25 @@ export function QuickTenantSwitcher({
   return (
     <section
       aria-label="Unidades vinculadas"
-      className="rounded-xl border border-surface-border bg-surface overflow-hidden"
+      className="de-card overflow-hidden"
     >
-      <div className="px-5 py-3.5 border-b border-surface-border flex items-center justify-between gap-2">
+      <div className="px-6 py-4 border-b border-[var(--de-border)] flex items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-sm font-bold text-foreground tracking-tight">
+          <h3 className="de-font-title text-[16px] font-semibold text-[var(--de-text)]">
             Unidades Vinculadas
           </h3>
-          <p className="text-[11px] text-foreground-muted mt-0.5">
+          <p className="text-[12.5px] text-[var(--de-text-muted)] mt-0.5">
             {tenants.length > 1
               ? "Alterne o contexto operacional da sessão"
               : "Estabelecimento associado ao seu perfil"}
           </p>
         </div>
-        <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-surface-muted text-foreground-muted tabular-nums">
+        <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--de-surface-raised)] border border-[var(--de-border)] text-[var(--de-text)] tabular-nums">
           {tenants.length}
         </span>
       </div>
 
-      <div className="divide-y divide-surface-border">
+      <div className="divide-y divide-[var(--de-border)]">
         {tenants.map((t) => {
           const isCurrent = t.tenantId === activeTenantId;
           const tBrand = resolveTenantBrand({
@@ -66,26 +66,26 @@ export function QuickTenantSwitcher({
           return (
             <div
               key={t.tenantId}
-              className={`px-5 py-3.5 flex items-center justify-between gap-3 transition-colors ${
+              className={`px-6 py-3.5 flex items-center justify-between gap-3 transition-colors ${
                 isCurrent
-                  ? "bg-[#EFE7FF]/65 dark:bg-[#231A36]/80 border-l-[3px] border-l-accent pl-[17px]"
-                  : "hover:bg-surface-muted/40"
+                  ? "bg-[var(--de-surface-raised)]/80 border-l-[3px] border-l-[var(--de-accent)] pl-[21px]"
+                  : "hover:bg-[var(--de-surface-raised)]/45"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <CompanyAvatar name={t.name} size="sm" />
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-foreground truncate">
+                  <p className="text-[13.5px] font-medium text-[var(--de-text)] truncate">
                     {t.name}
                   </p>
-                  <p className="text-[11px] text-foreground-muted truncate">
+                  <p className="text-[12px] text-[var(--de-text-muted)] truncate">
                     {roleLabel} · {tBrand.segmentTag}
                   </p>
                 </div>
               </div>
 
               {isCurrent ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-[#136E4F] dark:text-[#75D7A7] text-[11px] font-semibold shrink-0">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--de-positive-bg)] text-[var(--de-positive)] text-[11.5px] font-medium shrink-0">
                   <Check className="w-3 h-3" aria-hidden="true" />
                   Ativo
                 </span>
@@ -94,7 +94,7 @@ export function QuickTenantSwitcher({
                   type="button"
                   onClick={() => handleSwitch(t.tenantId)}
                   disabled={isPending}
-                  className="px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 rounded-[10px] border border-[var(--de-border)] bg-[var(--de-surface)] hover:bg-[var(--de-surface-raised)] text-xs font-medium text-[var(--de-text)] transition-colors shrink-0 cursor-pointer"
                 >
                   {isSwitchingThis ? "Trocando..." : "Acessar"}
                 </button>

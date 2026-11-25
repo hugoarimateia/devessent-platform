@@ -56,22 +56,16 @@ function MobileNavItemContent({
   return (
     <span
       data-nav-pending={pending ? "true" : undefined}
-      className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
+      className={`de-nav-item relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14.5px] transition-colors ${
         isHighlighted
-          ? "bg-gradient-to-r from-[#EDE3FF] to-[#F7F1FF] text-[#1D1130] dark:from-[#2D1F4B] dark:to-[#1C1330] dark:text-white ring-1 ring-[#713AC7]/25 dark:ring-[#B788FF]/35 font-semibold"
-          : "text-foreground-muted font-medium hover:text-foreground hover:bg-[#713AC7]/5 dark:hover:bg-white/5"
+          ? "de-nav-active"
+          : "text-[var(--de-text-secondary)] font-normal hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]"
       }`}
     >
-      {isHighlighted && (
-        <span
-          aria-hidden="true"
-          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[#713AC7] dark:bg-[#B788FF]"
-        />
-      )}
       <Icon
-        strokeWidth={1.75}
-        className={`w-4 h-4 shrink-0 ${
-          isHighlighted ? "text-[#713AC7] dark:text-[#D5B8FF]" : ""
+        strokeWidth={1.8}
+        className={`w-[21px] h-[21px] shrink-0 ${
+          isHighlighted ? "text-[var(--de-active-on)]" : "text-[var(--de-text-muted)]"
         }`}
       />
       <span>{label}</span>
@@ -180,7 +174,7 @@ export function MobileNavigation({
   const renderMobileLink = (
     href: string,
     label: string,
-    Icon: React.ComponentType<{ className?: string }>,
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>,
     isActive: boolean
   ) => (
     <Link
@@ -189,7 +183,7 @@ export function MobileNavigation({
       prefetch={false}
       onClick={onClose}
       aria-current={isActive ? "page" : undefined}
-      className="block rounded-xl"
+      className="block rounded-[13px]"
     >
       <MobileNavItemContent label={label} Icon={Icon} isActive={isActive} />
     </Link>
@@ -202,14 +196,14 @@ export function MobileNavigation({
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={onClose}
       onClick={handleBackdropClick}
-      className="overscroll-contain m-0 mr-auto h-[100svh] max-h-[100svh] w-[min(86vw,316px)] rounded-none rounded-r-2xl p-0 bg-surface-sidebar text-foreground border-r border-surface-border shadow-elevated"
+      className="overscroll-contain m-0 mr-auto h-[100dvh] max-h-[100dvh] w-[min(86vw,316px)] rounded-none rounded-r-2xl p-0 bg-[var(--de-sidebar)] text-[var(--de-text)] border-r border-[var(--de-border)] shadow-[var(--shadow-elevated)]"
     >
       {open && (
         <div className="flex flex-col h-full">
-          <div className="h-16 px-4 flex items-center justify-between border-b border-surface-border">
+          <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--de-border)]">
             <div className="flex flex-col items-start gap-0.5">
               <BrandLogo size="md" />
-              <span className="pl-[31px] text-[9px] font-medium uppercase tracking-[0.26em] text-foreground-muted leading-none">
+              <span className="pl-[31px] text-[9.5px] font-medium uppercase tracking-[0.26em] text-[var(--de-text-muted)] leading-none">
                 PLATFORM
               </span>
             </div>
@@ -219,7 +213,7 @@ export function MobileNavigation({
               autoFocus
               onClick={onClose}
               aria-label="Fechar menu de navegação"
-              className="p-2 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-[var(--de-text-muted)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -228,7 +222,7 @@ export function MobileNavigation({
           <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
             {contextMode === "platform" ? (
               <nav aria-label="Navegação administrativa móvel" className="space-y-1">
-                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+                <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                   Governança SaaS
                 </p>
                 {platformNavItems.map(({ href, label, icon }) =>
@@ -238,7 +232,7 @@ export function MobileNavigation({
             ) : (
               <>
                 <nav aria-label="Navegação operacional móvel" className="space-y-1">
-                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted truncate">
+                  <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)] truncate">
                     {activeTenant ? `${activeTenant.name} · Operação` : "Operação"}
                   </p>
                   {operationItems.map(({ href, label, icon }) => {
@@ -248,8 +242,11 @@ export function MobileNavigation({
                 </nav>
 
                 {activeTenant && (
-                  <nav aria-label="Navegação Retail móvel" className="space-y-1">
-                    <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+                  <nav
+                    aria-label="Navegação Retail móvel"
+                    className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                  >
+                    <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                       Comercial · Retail
                     </p>
                     {retailItems.map(({ href, label, icon }) =>
@@ -265,8 +262,11 @@ export function MobileNavigation({
                 )}
 
                 {activeTenant && (
-                  <nav aria-label="Configurações móveis" className="space-y-1">
-                    <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+                  <nav
+                    aria-label="Configurações móveis"
+                    className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                  >
+                    <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                       Configurações
                     </p>
                     {settingsItems.map(({ href, label, icon }) =>
@@ -278,8 +278,8 @@ export function MobileNavigation({
             )}
 
             {user.isPlatformAdmin && (
-              <div className="pt-3 border-t border-surface-border space-y-1">
-                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+              <div className="pt-3 border-t border-[var(--de-border)] space-y-1">
+                <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                   Alternar Contexto
                 </p>
                 {contextMode === "platform" ? (
@@ -287,9 +287,9 @@ export function MobileNavigation({
                     href="/dashboard"
                     prefetch={false}
                     onClick={onClose}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground-muted hover:text-foreground hover:bg-surface-muted"
+                    className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-text-secondary)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]"
                   >
-                    <Layers className="w-4 h-4 text-accent" />
+                    <Layers className="w-[21px] h-[21px] text-[var(--de-accent)]" strokeWidth={1.8} />
                     Área de Trabalho
                   </Link>
                 ) : (
@@ -297,9 +297,9 @@ export function MobileNavigation({
                     href="/admin"
                     prefetch={false}
                     onClick={onClose}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-accent hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15"
+                    className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-accent)] hover:bg-[var(--de-surface-raised)]"
                   >
-                    <Shield className="w-4 h-4" strokeWidth={1.75} />
+                    <Shield className="w-[21px] h-[21px]" strokeWidth={1.8} />
                     Console Global
                   </Link>
                 )}
@@ -307,25 +307,27 @@ export function MobileNavigation({
             )}
           </div>
 
-          <div className="p-4 border-t border-surface-border space-y-3 bg-surface/70">
+          <div className="p-4 border-t border-[var(--de-border)] space-y-3 bg-[var(--de-surface)]">
             {activeTenant && contextMode !== "platform" && (
-              <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-surface-border bg-surface/90">
+              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-[13px] border border-[var(--de-border)] bg-[var(--de-surface-raised)]/75">
                 <CompanyAvatar name={activeTenant.name} size="xs" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] text-foreground-muted leading-none">Empresa ativa</p>
-                  <p className="text-xs font-semibold text-foreground truncate mt-0.5">
+                  <p className="text-[10.5px] text-[var(--de-text-muted)] leading-none">
+                    Empresa ativa
+                  </p>
+                  <p className="text-xs font-semibold text-[var(--de-text)] truncate mt-1">
                     {activeTenant.name}
                   </p>
                 </div>
               </div>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground-muted">Aparência</span>
+              <span className="text-xs font-medium text-[var(--de-text-muted)]">Aparência</span>
               <ThemeToggle compact />
             </div>
             <div className="flex items-center gap-2.5">
               <UserAvatar name={user.fullName} size="xs" />
-              <span className="text-[11px] font-mono text-foreground-muted truncate">
+              <span className="text-[11px] font-mono text-[var(--de-text-muted)] truncate">
                 {user.email}
               </span>
             </div>
@@ -333,7 +335,7 @@ export function MobileNavigation({
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="w-full flex items-center justify-center gap-2 min-h-[40px] rounded-xl border border-surface-border bg-surface text-xs font-semibold text-red-700 dark:text-[#FF8B9B] hover:bg-red-500/10 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 min-h-[40px] rounded-[12px] border border-[var(--de-border)] bg-[var(--de-surface-raised)] text-xs font-semibold text-[var(--de-negative)] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>{isLoggingOut ? "Encerrando..." : "Encerrar Sessão"}</span>

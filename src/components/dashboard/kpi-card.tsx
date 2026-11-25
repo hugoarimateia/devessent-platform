@@ -1,7 +1,5 @@
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { InfoTooltip } from "@/components/ui/info-tooltip";
 
 export interface KpiCardProps {
   title: string;
@@ -22,17 +20,15 @@ export interface KpiCardProps {
 }
 
 /**
- * Componente reutilizável de Indicador KPI — Redesign Definitivo V4.
- * - Preserva 100% dos dados reais do servidor (nunca inventa métricas).
- * - Card destacado usa `.de-kpi-highlighted` (borda lilás nítida + brilho sutil,
- *   alto contraste em Dark e Light Mode conforme direções 06 e 07).
+ * Indicador KPI fiel à referência `08_DETALHE_KPIS.png`.
+ * - Título completo em Inter 500 sem truncamento (`...`) nem ícones roubando largura.
+ * - Ícone grande (~24px) em poço lilás 44×44px, número tabular em Sora 600 e pílula semântica ao lado.
  */
 export function KpiCard({
   title,
   value,
   unit,
   icon,
-  description,
   badge,
   highlighted = false,
   loading = false,
@@ -51,15 +47,16 @@ export function KpiCard({
     NonNullable<NonNullable<KpiCardProps["badge"]>["tone"]>,
     string
   > = {
-    neutral: "bg-surface-muted text-foreground-muted border-surface-border",
+    neutral:
+      "bg-[var(--de-surface-raised)] text-[var(--de-text-muted)] border border-[var(--de-border)]",
     success:
-      "bg-emerald-500/15 text-[#136E4F] dark:text-[#75D7A7] border-emerald-500/25",
+      "bg-[var(--de-positive-bg)] text-[var(--de-positive)] border border-transparent",
     warning:
-      "bg-amber-500/15 text-[#92630A] dark:text-[#F9CC75] border-amber-500/25",
+      "bg-[var(--de-warning-bg)] text-[var(--de-warning)] border border-transparent",
     danger:
-      "bg-rose-500/15 text-[#A9364F] dark:text-[#FF8B9B] border-rose-500/25",
+      "bg-[var(--de-negative-bg)] text-[var(--de-negative)] border border-transparent",
     accent:
-      "bg-[#713AC7]/15 text-[#713AC7] border-[#713AC7]/30 dark:bg-[#B788FF]/15 dark:text-[#D5B8FF] dark:border-[#B788FF]/30",
+      "bg-[var(--de-info-bg)] text-[var(--de-info)] border border-transparent",
   };
 
   if (loading) {
@@ -67,87 +64,71 @@ export function KpiCard({
       <div
         role="status"
         aria-label={`Carregando indicador ${title}`}
-        className="rounded-2xl border border-surface-border bg-surface p-5 space-y-3 animate-pulse"
+        className="de-card de-kpi flex flex-col justify-between animate-pulse"
       >
-        <div className="flex items-center justify-between">
-          <div className="h-3.5 w-24 rounded bg-surface-muted" />
-          <div className="h-8 w-8 rounded-xl bg-surface-muted" />
+        <div className="flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-[13px] bg-[var(--de-surface-raised)] shrink-0" />
+          <div className="h-4 w-28 rounded bg-[var(--de-surface-raised)]" />
         </div>
-        <div className="h-8 w-20 rounded bg-surface-muted" />
-        <div className="h-3 w-36 rounded bg-surface-muted" />
+        <div className="flex items-center justify-between gap-2 mt-4">
+          <div className="h-8 w-20 rounded bg-[var(--de-surface-raised)]" />
+          <div className="h-6 w-16 rounded-full bg-[var(--de-surface-raised)]" />
+        </div>
       </div>
     );
   }
 
-  const cardSurfaceClasses = highlighted
-    ? "de-kpi-highlighted relative rounded-2xl border text-foreground transition-colors"
-    : "relative rounded-2xl border border-surface-border bg-surface text-foreground hover:border-accent/45 transition-colors shadow-[var(--shadow-card)]";
+  const surfaceClass = highlighted
+    ? "de-card de-kpi de-kpi-highlighted"
+    : "de-card de-kpi hover:border-[var(--de-border-strong)]";
 
   return (
-    <article className={`${cardSurfaceClasses} p-5 flex flex-col justify-between gap-3.5`}>
-      <div className="relative z-10 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
-              highlighted
-                ? "bg-[#713AC7]/15 border-[#713AC7]/30 dark:bg-[#B788FF]/15 dark:border-[#B788FF]/30 text-accent"
-                : "bg-surface-muted border-surface-border text-accent"
-            }`}
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-          <h3 className="text-[13px] font-semibold tracking-tight leading-snug text-foreground-muted truncate">
-            {title}
-          </h3>
-        </div>
+    <article
+      data-kpi-card="true"
+      title={tooltip}
+      className={`${surfaceClass} relative flex flex-col justify-between transition-colors`}
+    >
+      {href && (
+        <Link
+          href={href}
+          prefetch={false}
+          aria-label={`Abrir ${title}`}
+          className="absolute inset-0 z-[1] rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--de-focus)]"
+        />
+      )}
 
-        <div className="flex items-center gap-1 shrink-0">
-          {tooltip && (
-            <InfoTooltip
-              label={`Mais informações sobre ${title}`}
-              content={tooltip}
-              className="text-foreground-muted"
-            />
-          )}
-          {href && (
-            <Link
-              href={href}
-              prefetch={false}
-              aria-label={`Abrir ${title}`}
-              className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+      <div className="relative z-10 flex items-center gap-3.5 min-w-0 pointer-events-none">
+        <span
+          className="w-11 h-11 rounded-[13px] flex items-center justify-center shrink-0 border border-[var(--de-accent)]/25 bg-[var(--de-accent-soft)]/15 text-[var(--de-accent)] dark:bg-[#B78BFF]/15 dark:text-[#D5B8FF]"
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+        <h3 className="font-sans text-[14.5px] font-medium leading-[1.3] text-[var(--de-text-secondary)]">
+          {title}
+        </h3>
       </div>
 
-      <div className="relative z-10 space-y-2">
-        <div className="flex items-baseline flex-wrap gap-2">
-          <span className="font-display text-[1.75rem] sm:text-[1.95rem] font-bold tracking-[-0.03em] tabular-nums leading-none text-foreground">
+      <div className="relative z-10 mt-5 flex items-baseline justify-between gap-2.5 flex-wrap pointer-events-none">
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          <span className="de-kpi-value text-[var(--de-text)]">
             {hasValue ? value : emptyLabel}
           </span>
           {hasValue && unit && (
-            <span className="text-xs font-medium text-foreground-muted">
+            <span className="text-[13px] font-normal text-[var(--de-text-muted)]">
               {unit}
-            </span>
-          )}
-          {badge && (
-            <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
-                badgeToneClasses[badge.tone || "neutral"]
-              }`}
-            >
-              {badge.label}
             </span>
           )}
         </div>
 
-        {description && (
-          <p className="text-[11.5px] leading-snug text-foreground-muted truncate">
-            {description}
-          </p>
+        {badge && (
+          <span
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-medium leading-none whitespace-nowrap tabular-nums ${
+              badgeToneClasses[badge.tone || "neutral"]
+            }`}
+          >
+            {badge.label}
+          </span>
         )}
       </div>
     </article>

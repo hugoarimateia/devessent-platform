@@ -66,15 +66,15 @@ export const metadata: Metadata = {
 function getAuditCategoryIcon(category: AuditLogViewItem["actionCategory"]) {
   switch (category) {
     case "comercial":
-      return <Package className="w-3.5 h-3.5 text-accent" aria-hidden="true" />;
+      return <Package className="w-4 h-4 text-[var(--de-accent)]" aria-hidden="true" />;
     case "equipe":
-      return <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />;
+      return <Users className="w-4 h-4 text-sky-500" aria-hidden="true" />;
     case "convites":
-      return <Mail className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />;
+      return <Mail className="w-4 h-4 text-[var(--de-warning)]" aria-hidden="true" />;
     case "configuracao":
-      return <Settings className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />;
+      return <Settings className="w-4 h-4 text-[var(--de-positive)]" aria-hidden="true" />;
     default:
-      return <Activity className="w-3.5 h-3.5 text-foreground-muted" aria-hidden="true" />;
+      return <Activity className="w-4 h-4 text-[var(--de-text-muted)]" aria-hidden="true" />;
   }
 }
 
@@ -88,7 +88,6 @@ export default async function DashboardPage() {
     ? buildSpeculativeRlsTenantContext(hintTenantId)
     : null;
 
-  // 1 único roundtrip paralelo: bootstrap consolidado do workspace + leituras protegidas por RLS
   const [
     workspace,
     prefetchedMembers,
@@ -160,7 +159,6 @@ export default async function DashboardPage() {
     const hintMatched = Boolean(
       hintTenantId && activeContext.tenantId === hintTenantId
     );
-    // Para manager, aplicamos o escopo restrito de ações via serviço; owner/admin veem todas as ações
     const canReusePrefetchedAudits =
       hintMatched &&
       canViewAudit &&
@@ -289,7 +287,7 @@ export default async function DashboardPage() {
       count: orderStats.requestedOrders,
       href: "/dashboard/retail/pedidos?status=requested",
       tone: "warning",
-      icon: <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />,
+      icon: <ClipboardList className="w-4 h-4" aria-hidden="true" />,
     });
   }
   if (canManageTeam && invitations.length > 0) {
@@ -299,7 +297,7 @@ export default async function DashboardPage() {
       count: invitations.length,
       href: "/dashboard/membros",
       tone: "info",
-      icon: <Mail className="w-3.5 h-3.5" aria-hidden="true" />,
+      icon: <Mail className="w-4 h-4" aria-hidden="true" />,
     });
   }
   if (retailActive && canManageProducts && stats.draftProducts > 0) {
@@ -309,7 +307,7 @@ export default async function DashboardPage() {
       count: stats.draftProducts,
       href: "/dashboard/retail/produtos?status=draft",
       tone: "warning",
-      icon: <FileEdit className="w-3.5 h-3.5" aria-hidden="true" />,
+      icon: <FileEdit className="w-4 h-4" aria-hidden="true" />,
     });
   }
   if (
@@ -323,7 +321,7 @@ export default async function DashboardPage() {
       count: stats.outOfStockProducts,
       href: "/dashboard/retail/produtos",
       tone: "danger",
-      icon: <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />,
+      icon: <AlertTriangle className="w-4 h-4" aria-hidden="true" />,
     });
   }
   if (
@@ -337,11 +335,11 @@ export default async function DashboardPage() {
       count: lowStockProducts,
       href: "/dashboard/retail/produtos",
       tone: "warning",
-      icon: <Package className="w-3.5 h-3.5" aria-hidden="true" />,
+      icon: <Package className="w-4 h-4" aria-hidden="true" />,
     });
   }
 
-  // Ações rápidas reais e condicionais às permissões
+  // Ações rápidas reais e condicionais às permissões (ícones 26px conforme 10_DETALHE_ACOES.png)
   const quickActions: Array<{
     key: string;
     label: string;
@@ -355,7 +353,7 @@ export default async function DashboardPage() {
       key: "orders",
       label: "Pedidos",
       href: "/dashboard/retail/pedidos",
-      icon: <ClipboardList className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <ClipboardList className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
   if (retailActive && canManageProducts) {
@@ -363,7 +361,7 @@ export default async function DashboardPage() {
       key: "new-product",
       label: "Novo Produto",
       href: "/dashboard/retail/produtos/novo",
-      icon: <Plus className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <Plus className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
   if (retailActive) {
@@ -371,7 +369,7 @@ export default async function DashboardPage() {
       key: "catalog",
       label: "Catálogo Retail",
       href: "/dashboard/retail/produtos",
-      icon: <Package className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <Package className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
   if (retailActive && retailStore?.slug) {
@@ -380,23 +378,23 @@ export default async function DashboardPage() {
       label: "Ver Vitrine",
       href: `/loja/${retailStore.slug}`,
       external: true,
-      icon: <ExternalLink className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <ExternalLink className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
-  if (canManageTeam) {
+  if (canManageTeam && quickActions.length < 4) {
     quickActions.push({
       key: "team",
       label: "Convidar Equipe",
       href: "/dashboard/membros",
-      icon: <UserPlus className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <UserPlus className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
-  if (!retailActive) {
+  if (!retailActive && quickActions.length < 4) {
     quickActions.push({
       key: "retail-panel",
       label: "Painel Retail",
       href: "/dashboard/retail",
-      icon: <Store className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <Store className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
   if (canViewAudit && quickActions.length < 4) {
@@ -404,7 +402,7 @@ export default async function DashboardPage() {
       key: "activities",
       label: "Atividades",
       href: "/dashboard/atividades",
-      icon: <Activity className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <Activity className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
   if (canManageTeam && quickActions.length < 4) {
@@ -412,16 +410,16 @@ export default async function DashboardPage() {
       key: "settings",
       label: "Configurações",
       href: "/dashboard/configuracoes",
-      icon: <SlidersHorizontal className="w-4 h-4 text-accent" aria-hidden="true" />,
+      icon: <SlidersHorizontal className="w-[26px] h-[26px] text-[var(--de-accent)]" strokeWidth={1.75} aria-hidden="true" />,
     });
   }
 
   return (
     <>
-      {/* CENÁRIO 1: Estabelecimento Ativo e Operacional */}
+      {/* CENÁRIO 1: Estabelecimento Ativo e Operacional — 4 Níveis Aprovados */}
       {activeContext && (
-        <div className="space-y-6">
-          {/* A — Novo Banner Principal HORIZON Administrativo */}
+        <div className="de-dashboard">
+          {/* NÍVEL 1 — Saudação + Subtítulo (sem barra extra bloqueando os KPIs) */}
           <DashboardBanner
             tenantName={activeContext.tenantName}
             tenantSlug={activeContext.slug}
@@ -440,24 +438,22 @@ export default async function DashboardPage() {
             canManageTeam={canManageTeam}
           />
 
-          {/* B — Faixa de KPIs Compactos e Reais (1 card violeta destaque + 3 neutros em largura total) */}
+          {/* NÍVEL 2 — 4 KPIs Reais com Títulos Completos (0 truncamento) */}
           <section
             aria-label="Indicadores operacionais da unidade"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="de-kpi-grid"
           >
             {retailActive ? (
               <KpiCard
                 highlighted
                 title="Produtos Publicados"
                 value={stats.publishedProducts}
-                unit="ativos"
-                icon={<Package className="w-4 h-4" />}
+                icon={<Package className="w-6 h-6" strokeWidth={1.8} />}
                 badge={{
                   label: `${stats.totalProducts} no catálogo`,
                   tone: "accent",
                 }}
-                description="Itens visíveis na vitrine pública"
-                tooltip="Quantidade real de produtos publicados em /loja e elegíveis para visualização pública."
+                tooltip="Quantidade real de produtos publicados na vitrine pública."
                 href="/dashboard/retail/produtos?status=published"
               />
             ) : (
@@ -465,9 +461,11 @@ export default async function DashboardPage() {
                 highlighted
                 title="Integrantes Ativos"
                 value={members.length}
-                unit={members.length === 1 ? "pessoa" : "pessoas"}
-                icon={<Users className="w-4 h-4" />}
-                description={`${ownersCount} prop. · ${managersCount} gest. · ${staffCount} equipe`}
+                icon={<Users className="w-6 h-6" strokeWidth={1.8} />}
+                badge={{
+                  label: `${ownersCount + managersCount} gestão`,
+                  tone: "accent",
+                }}
                 tooltip="Total de usuários credenciados com vínculo ativo nesta empresa."
                 href="/dashboard/membros"
               />
@@ -477,9 +475,11 @@ export default async function DashboardPage() {
               <KpiCard
                 title="Integrantes Ativos"
                 value={members.length}
-                unit={members.length === 1 ? "membro" : "membros"}
-                icon={<Users className="w-4 h-4" />}
-                description={`${ownersCount} prop. · ${managersCount} gest. · ${staffCount} equipe`}
+                icon={<Users className="w-6 h-6" strokeWidth={1.8} />}
+                badge={{
+                  label: `${ownersCount + managersCount} gestão · ${staffCount} equipe`,
+                  tone: "neutral",
+                }}
                 tooltip="Membros vinculados à unidade respeitando controle RBAC."
                 href="/dashboard/membros"
               />
@@ -487,9 +487,8 @@ export default async function DashboardPage() {
               <KpiCard
                 title="Módulo Retail"
                 value="Inativo"
-                icon={<Store className="w-4 h-4" />}
+                icon={<Store className="w-6 h-6" strokeWidth={1.8} />}
                 badge={{ label: "Catálogo", tone: "neutral" }}
-                description="Ative para gerenciar produtos"
                 href="/dashboard/retail"
               />
             )}
@@ -498,8 +497,7 @@ export default async function DashboardPage() {
               <KpiCard
                 title="Pedidos Recebidos"
                 value={orderStats.totalOrders}
-                unit="pedidos"
-                icon={<ClipboardList className="w-4 h-4" />}
+                icon={<ClipboardList className="w-6 h-6" strokeWidth={1.8} />}
                 badge={
                   orderStats.requestedOrders > 0
                     ? {
@@ -508,34 +506,28 @@ export default async function DashboardPage() {
                       }
                     : { label: "Em dia", tone: "success" }
                 }
-                description={`${orderStats.inProgressOrders} confirmados/em preparo · ${orderStats.completedOrders} concluídos`}
-                tooltip="Solicitações e pedidos reais registrados na loja (sem cobrança online)."
+                tooltip="Solicitações e pedidos reais registrados na loja."
                 href="/dashboard/retail/pedidos"
               />
             ) : canManageTeam ? (
               <KpiCard
                 title="Convites Abertos"
                 value={invitations.length}
-                icon={<Mail className="w-4 h-4" />}
+                icon={<Mail className="w-6 h-6" strokeWidth={1.8} />}
                 badge={
                   invitations.length > 0
                     ? { label: "Pendentes", tone: "warning" }
                     : { label: "Em dia", tone: "success" }
                 }
-                description={
-                  invitations.length > 0
-                    ? "Aguardando aceite do integrante"
-                    : "Nenhum convite pendente"
-                }
-                tooltip="Convites corporativos emitidos que ainda não foram aceitos ou expiraram."
+                tooltip="Convites corporativos emitidos que ainda não foram aceitos."
                 href="/dashboard/membros"
               />
             ) : (
               <KpiCard
                 title="Categorias Ativas"
                 value={retailActive ? categoryDistribution.length : 0}
-                icon={<Store className="w-4 h-4" />}
-                description="Linhas disponíveis no catálogo"
+                icon={<Store className="w-6 h-6" strokeWidth={1.8} />}
+                badge={{ label: "Catálogo", tone: "neutral" }}
                 href="/dashboard/retail/categorias"
               />
             )}
@@ -551,7 +543,7 @@ export default async function DashboardPage() {
                 unit={
                   retailStore?.inventoryMode === "track_quantity" ? "un" : undefined
                 }
-                icon={<AlertTriangle className="w-4 h-4" />}
+                icon={<Package className="w-6 h-6" strokeWidth={1.8} />}
                 badge={
                   retailStore?.inventoryMode === "track_quantity"
                     ? stats.outOfStockProducts > 0
@@ -562,110 +554,159 @@ export default async function DashboardPage() {
                       : { label: "Regular", tone: "success" }
                     : { label: "Sem trava", tone: "neutral" }
                 }
-                description={`${categoryDistribution.length} categorias ativas`}
-                tooltip="Soma real das unidades em estoque nas variantes cadastradas desta loja."
+                tooltip="Soma real das unidades em estoque nas variantes desta loja."
                 href="/dashboard/retail/produtos"
               />
             ) : (
               <KpiCard
                 title="Sua Alçada"
                 value={roleInfo.shortLabel}
-                icon={<Shield className="w-4 h-4" />}
+                icon={<Shield className="w-6 h-6" strokeWidth={1.8} />}
                 badge={{
                   label: `${userTenants.length} ${
                     userTenants.length === 1 ? "unidade" : "unidades"
                   }`,
                   tone: "accent",
                 }}
-                description="Papel operacional ativo"
               />
             )}
           </section>
 
-          {/* C — Layout Assimétrico Premium: Gráficos & Tabela (Esquerda) + Ações, Pendências & Atividades (Direita) */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_336px] gap-6 items-start">
-            {/* Coluna Principal */}
-            <div className="space-y-6 min-w-0">
+          {/* NÍVEL 3 — 2 Gráficos Largos (~56% / ~44%, sem 3ª coluna exprimida) */}
+          <div className="de-chart-grid">
+            <CategoryDistributionChart
+              items={categoryDistribution}
+              totalProducts={stats.totalProducts}
+              retailActive={retailActive}
+            />
 
-              {/* 2. Seção de Gráficos Reais (Distribuição por Categoria + Status do Catálogo/Equipe) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <CategoryDistributionChart
-                  items={categoryDistribution}
-                  totalProducts={stats.totalProducts}
-                  retailActive={retailActive}
-                />
+            {retailActive ? (
+              <CatalogStatusDonutChart
+                title="Status do Catálogo"
+                subtitle="Composição real dos produtos cadastrados"
+                centerLabel="produtos"
+                href="/dashboard/retail/produtos"
+                slices={[
+                  {
+                    label: "Publicados",
+                    count: stats.publishedProducts,
+                    color: "#B78BFF",
+                  },
+                  {
+                    label: "Rascunhos",
+                    count: stats.draftProducts,
+                    color: "#E2C9FF",
+                  },
+                  {
+                    label: "Arquivados",
+                    count: stats.archivedProducts,
+                    color: "#6941AA",
+                  },
+                ]}
+              />
+            ) : (
+              <CatalogStatusDonutChart
+                title="Composição da Equipe"
+                subtitle="Distribuição de papéis no estabelecimento"
+                centerLabel="membros"
+                href="/dashboard/membros"
+                slices={[
+                  {
+                    label: "Proprietários",
+                    count: ownersCount,
+                    color: "#B78BFF",
+                  },
+                  {
+                    label: "Gestores",
+                    count: managersCount,
+                    color: "#E2C9FF",
+                  },
+                  {
+                    label: "Equipe",
+                    count: staffCount,
+                    color: "#6941AA",
+                  },
+                ]}
+              />
+            )}
+          </div>
 
-                {retailActive ? (
-                  <CatalogStatusDonutChart
-                    title="Status do Catálogo"
-                    subtitle="Composição real dos produtos cadastrados"
-                    centerLabel="produtos"
-                    href="/dashboard/retail/produtos"
-                    tooltip="Distribuição entre produtos publicados na vitrine, rascunhos internos e itens arquivados."
-                    slices={[
-                      {
-                        label: "Publicados",
-                        count: stats.publishedProducts,
-                        color: "#713AC7",
-                      },
-                      {
-                        label: "Rascunhos",
-                        count: stats.draftProducts,
-                        color: "#B788FF",
-                      },
-                      {
-                        label: "Arquivados",
-                        count: stats.archivedProducts,
-                        color: "#8D7FA8",
-                      },
-                    ]}
-                  />
-                ) : (
-                  <CatalogStatusDonutChart
-                    title="Composição da Equipe"
-                    subtitle="Distribuição de papéis no estabelecimento"
-                    centerLabel="membros"
-                    href="/dashboard/membros"
-                    tooltip="Proporção real entre proprietários, gestores e integrantes operacionais da unidade."
-                    slices={[
-                      {
-                        label: "Proprietários",
-                        count: ownersCount,
-                        color: "#713AC7",
-                      },
-                      {
-                        label: "Gestores",
-                        count: managersCount,
-                        color: "#B788FF",
-                      },
-                      {
-                        label: "Equipe",
-                        count: staffCount,
-                        color: "#8D7FA8",
-                      },
-                    ]}
-                  />
-                )}
+          {/* NÍVEL 4 — Faixa Horizontal Ações Rápidas em Largura Total (10_DETALHE_ACOES.png) */}
+          {quickActions.length > 0 && (
+            <section
+              aria-label="Ações rápidas"
+              className="de-card de-quick-actions-grid p-5 sm:p-6"
+            >
+              <div>
+                <h2 className="de-section-title text-[var(--de-text)]">
+                  Ações rápidas
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--de-text-muted)]">
+                  Acesse as principais operações da sua empresa.
+                </p>
               </div>
 
-              {/* 3. Tabela Operacional Unificada: Equipe do Estabelecimento */}
+              <div className="de-quick-actions-tiles">
+                {quickActions.slice(0, 4).map((action) => {
+                  const tileClass =
+                    "group min-h-[88px] rounded-[14px] border border-[var(--de-border)] bg-[var(--de-surface-raised)]/85 hover:bg-[var(--de-surface-hover)] hover:border-[var(--de-accent)]/50 px-3.5 py-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--de-focus)]";
+
+                  return action.external ? (
+                    <a
+                      key={action.key}
+                      href={action.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={tileClass}
+                    >
+                      <span className="transition-transform duration-150 group-hover:-translate-y-0.5">
+                        {action.icon}
+                      </span>
+                      <span className="text-[13.5px] font-medium text-[var(--de-text)] leading-tight">
+                        {action.label}
+                      </span>
+                    </a>
+                  ) : (
+                    <Link
+                      key={action.key}
+                      href={action.href}
+                      prefetch={false}
+                      className={tileClass}
+                    >
+                      <span className="transition-transform duration-150 group-hover:-translate-y-0.5">
+                        {action.icon}
+                      </span>
+                      <span className="text-[13.5px] font-medium text-[var(--de-text)] leading-tight">
+                        {action.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* NÍVEL 5 — Módulos Operacionais Reais Abaixo da Composição Principal */}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-5 items-start pt-1">
+            {/* Coluna Esquerda: Tabela de Equipe + Alternador Multiempresa */}
+            <div className="space-y-5 min-w-0">
               <section
                 aria-label="Integrantes da unidade"
-                className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-[var(--shadow-card)]"
+                className="de-card overflow-hidden"
               >
-                <div className="px-5 py-4 border-b border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="px-6 py-4 border-b border-[var(--de-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="font-display text-base font-bold text-foreground tracking-tight">
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="de-section-title text-[var(--de-text)]">
                         {canManageTeam
                           ? "Equipe do Estabelecimento"
                           : "Diretório da Equipe"}
                       </h2>
-                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-muted border border-surface-border text-foreground tabular-nums">
+                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--de-surface-raised)] border border-[var(--de-border)] text-[var(--de-text)] tabular-nums">
                         {members.length}
                       </span>
                     </div>
-                    <p className="text-xs text-foreground-muted mt-0.5">
+                    <p className="text-[13px] text-[var(--de-text-muted)] mt-0.5">
                       {canManageTeam
                         ? "Profissionais credenciados com acesso ativo às rotinas operacionais."
                         : "Integrantes e lideranças responsáveis por esta unidade."}
@@ -675,7 +716,7 @@ export default async function DashboardPage() {
                   <Link
                     href="/dashboard/membros"
                     prefetch={false}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--de-accent)] hover:underline self-start sm:self-auto"
                   >
                     <span>
                       {canManageTeam ? "Convidar ou gerenciar" : "Ver relação completa"}
@@ -689,37 +730,28 @@ export default async function DashboardPage() {
                   ariaLabel="Integrantes ativos do estabelecimento"
                 >
                   <thead>
-                    <tr className="border-b border-surface-border bg-surface-muted/40 text-foreground-muted text-[11px] uppercase tracking-[0.08em]">
-                      <th className="py-3 px-5 font-semibold">Integrante</th>
+                    <tr className="border-b border-[var(--de-border)] text-[var(--de-text-muted)] text-[11px] uppercase tracking-[0.08em]">
+                      <th className="py-3 px-6 font-semibold">Integrante</th>
                       <th className="py-3 px-4 font-semibold">Papel</th>
                       <th className="py-3 px-4 font-semibold">Escopo</th>
-                      <th className="py-3 px-5 font-semibold text-right">Ingresso</th>
+                      <th className="py-3 px-6 font-semibold text-right">Ingresso</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-surface-border text-xs">
+                  <tbody className="divide-y divide-[var(--de-border)] text-[13px]">
                     {members.slice(0, 6).map((member) => {
                       const isSelf = member.userId === sessionUser.id;
 
                       return (
-                        <tr
-                          key={member.id}
-                          className="hover:bg-surface-muted/40 transition-colors"
-                        >
-                          <td data-label="Integrante" className="py-3.5 px-5">
+                        <tr key={member.id}>
+                          <td data-label="Integrante" className="py-3.5 px-6">
                             <div className="flex items-center gap-2.5">
                               <UserAvatar name={member.fullName} size="xs" />
                               <div className="min-w-0">
-                                <span className="font-semibold text-foreground">
+                                <span className="font-medium text-[var(--de-text)]">
                                   {member.fullName}
                                 </span>
                                 {isSelf && (
-                                  <span
-                                    className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold"
-                                    style={{
-                                      backgroundColor: "var(--t-badge-bg)",
-                                      color: "var(--t-badge-text)",
-                                    }}
-                                  >
+                                  <span className="ml-2 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--de-info-bg)] text-[var(--de-info)]">
                                     você
                                   </span>
                                 )}
@@ -729,7 +761,10 @@ export default async function DashboardPage() {
                           <td data-label="Papel" className="py-3.5 px-4">
                             <RoleBadge role={member.role} />
                           </td>
-                          <td data-label="Escopo" className="py-3.5 px-4 text-foreground-muted">
+                          <td
+                            data-label="Escopo"
+                            className="py-3.5 px-4 text-[var(--de-text-muted)]"
+                          >
                             {member.role === "owner"
                               ? "Governança integral da unidade"
                               : member.role === "manager"
@@ -738,9 +773,11 @@ export default async function DashboardPage() {
                           </td>
                           <td
                             data-label="Ingresso"
-                            className="py-3.5 px-5 text-right font-mono text-foreground-muted tabular-nums"
+                            className="py-3.5 px-6 text-right font-mono text-xs text-[var(--de-text-muted)] tabular-nums"
                           >
-                            {new Date(member.createdAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                            {new Date(member.createdAt).toLocaleDateString("pt-BR", {
+                              timeZone: "America/Sao_Paulo",
+                            })}
                           </td>
                         </tr>
                       );
@@ -748,8 +785,8 @@ export default async function DashboardPage() {
                   </tbody>
                 </DataTable>
 
-                <div className="px-5 py-3 border-t border-surface-border bg-surface-muted/35 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="text-foreground-muted">
+                <div className="px-6 py-3 border-t border-[var(--de-border)] bg-[var(--de-surface-raised)]/45 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="text-[var(--de-text-muted)]">
                     Exibindo {Math.min(members.length, 6)} de {members.length}{" "}
                     integrantes vinculados
                   </span>
@@ -757,7 +794,7 @@ export default async function DashboardPage() {
                     <Link
                       href="/dashboard/membros"
                       prefetch={false}
-                      className="font-semibold text-foreground hover:text-accent transition-colors"
+                      className="font-medium text-[var(--de-text)] hover:text-[var(--de-accent)] transition-colors"
                     >
                       Abrir lista de membros
                     </Link>
@@ -765,7 +802,7 @@ export default async function DashboardPage() {
                       <Link
                         href="/dashboard/configuracoes"
                         prefetch={false}
-                        className="font-semibold text-foreground-muted hover:text-foreground transition-colors"
+                        className="font-medium text-[var(--de-text-muted)] hover:text-[var(--de-text)] transition-colors"
                       >
                         Configurações da unidade
                       </Link>
@@ -773,76 +810,30 @@ export default async function DashboardPage() {
                   </div>
                 </div>
               </section>
+
+              {userTenants.length > 1 && (
+                <QuickTenantSwitcher
+                  tenants={userTenants}
+                  activeTenantId={activeContext.tenantId}
+                />
+              )}
             </div>
 
-            {/* Coluna Lateral Direita: Ações Rápidas, Painel de Atenção, Atividades & Unidade */}
-            <aside className="space-y-5">
-              {/* 1. Ações Rápidas */}
-              {quickActions.length > 0 && (
-                <section
-                  aria-label="Ações rápidas"
-                  className="rounded-2xl border border-surface-border bg-surface p-5 space-y-3.5 shadow-[var(--shadow-card)]"
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-sm font-bold text-foreground tracking-tight">
-                      Ações Rápidas
-                    </h2>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-foreground-muted">
-                      Atalhos
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {quickActions.slice(0, 4).map((action) =>
-                      action.external ? (
-                        <a
-                          key={action.key}
-                          href={action.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15 hover:border-accent/35 text-center transition-colors"
-                        >
-                          <span className="w-8 h-8 rounded-lg bg-surface border border-surface-border flex items-center justify-center">
-                            {action.icon}
-                          </span>
-                          <span className="text-xs font-semibold text-foreground leading-tight">
-                            {action.label}
-                          </span>
-                        </a>
-                      ) : (
-                        <Link
-                          key={action.key}
-                          href={action.href}
-                          prefetch={false}
-                          className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border border-surface-border bg-surface-muted/35 hover:bg-[#713AC7]/10 dark:hover:bg-[#B788FF]/15 hover:border-accent/35 text-center transition-colors"
-                        >
-                          <span className="w-8 h-8 rounded-lg bg-surface border border-surface-border flex items-center justify-center">
-                            {action.icon}
-                          </span>
-                          <span className="text-xs font-semibold text-foreground leading-tight">
-                            {action.label}
-                          </span>
-                        </Link>
-                      )
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* 2. Painel de Atenção (Pendências Operacionais Reais) */}
+            {/* Coluna Direita: Painel de Atenção, Atividades & Ficha da Unidade */}
+            <div className="space-y-5 min-w-0">
               <section
                 aria-label="Painel de atenção operacional"
-                className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-[var(--shadow-card)]"
+                className="de-card overflow-hidden"
               >
-                <div className="px-5 py-3.5 border-b border-surface-border flex items-center justify-between gap-2">
-                  <h2 className="font-display text-sm font-bold text-foreground tracking-tight">
+                <div className="px-5 py-4 border-b border-[var(--de-border)] flex items-center justify-between gap-2">
+                  <h2 className="de-font-title text-[16px] font-semibold text-[var(--de-text)]">
                     Painel de Atenção
                   </h2>
                   <span
-                    className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                    className={`text-[11.5px] font-medium px-2.5 py-0.5 rounded-full tabular-nums ${
                       attentionItems.length > 0
-                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        ? "bg-[var(--de-warning-bg)] text-[var(--de-warning)]"
+                        : "bg-[var(--de-positive-bg)] text-[var(--de-positive)]"
                     }`}
                   >
                     {attentionItems.length > 0
@@ -852,44 +843,44 @@ export default async function DashboardPage() {
                 </div>
 
                 {attentionItems.length === 0 ? (
-                  <div className="px-5 py-4 flex items-center gap-3 text-xs text-foreground-muted">
+                  <div className="px-5 py-4 flex items-center gap-3 text-[13px] text-[var(--de-text-muted)]">
                     <CheckCircle2
-                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                      className="w-4 h-4 text-[var(--de-positive)] shrink-0"
                       aria-hidden="true"
                     />
                     <span>Nenhuma pendência operacional identificada agora.</span>
                   </div>
                 ) : (
-                  <ul className="divide-y divide-surface-border">
+                  <ul className="divide-y divide-[var(--de-border)]">
                     {attentionItems.map((item) => {
                       const badgeTone =
                         item.tone === "danger"
-                          ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                          ? "bg-[var(--de-negative-bg)] text-[var(--de-negative)]"
                           : item.tone === "warning"
-                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          : "bg-[#713AC7]/15 dark:bg-[#B788FF]/15 text-accent";
+                          ? "bg-[var(--de-warning-bg)] text-[var(--de-warning)]"
+                          : "bg-[var(--de-info-bg)] text-[var(--de-info)]";
 
                       return (
                         <li key={item.key}>
                           <Link
                             href={item.href}
                             prefetch={false}
-                            className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-surface-muted/45 transition-colors"
+                            className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--de-surface-raised)]/60 transition-colors"
                           >
-                            <span className="flex items-center gap-2.5 min-w-0 text-xs font-medium text-foreground">
-                              <span className="text-foreground-muted shrink-0">
+                            <span className="flex items-center gap-2.5 min-w-0 text-[13px] font-medium text-[var(--de-text)]">
+                              <span className="text-[var(--de-text-muted)] shrink-0">
                                 {item.icon}
                               </span>
                               <span className="truncate">{item.label}</span>
                             </span>
                             <span className="flex items-center gap-1.5 shrink-0">
                               <span
-                                className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${badgeTone}`}
+                                className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${badgeTone}`}
                               >
                                 {item.count}
                               </span>
                               <ChevronRight
-                                className="w-3.5 h-3.5 text-foreground-muted"
+                                className="w-4 h-4 text-[var(--de-text-muted)]"
                                 aria-hidden="true"
                               />
                             </span>
@@ -901,47 +892,48 @@ export default async function DashboardPage() {
                 )}
               </section>
 
-              {/* 3. Atividades Recentes (Auditoria Real do Tenant) */}
               {canViewAudit ? (
                 <section
                   aria-label="Atividades recentes do estabelecimento"
-                  className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-[var(--shadow-card)]"
+                  className="de-card overflow-hidden"
                 >
-                  <div className="px-5 py-3.5 border-b border-surface-border flex items-center justify-between gap-2">
-                    <h2 className="font-display text-sm font-bold text-foreground tracking-tight">
+                  <div className="px-5 py-4 border-b border-[var(--de-border)] flex items-center justify-between gap-2">
+                    <h2 className="de-font-title text-[16px] font-semibold text-[var(--de-text)]">
                       Atividades Recentes
                     </h2>
                     <Link
                       href="/dashboard/atividades"
                       prefetch={false}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                      className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--de-accent)] hover:underline"
                     >
                       <span>Ver histórico</span>
-                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </Link>
                   </div>
 
                   {recentAudits.length === 0 ? (
-                    <p className="px-5 py-4 text-xs text-foreground-muted">
+                    <p className="px-5 py-4 text-[13px] text-[var(--de-text-muted)]">
                       Nenhuma atividade recente registrada nesta unidade.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-surface-border text-xs">
+                    <ul className="divide-y divide-[var(--de-border)] text-[13px]">
                       {recentAudits.map((event) => (
-                        <li key={event.id} className="px-5 py-3 flex items-start gap-2.5">
-                          <span className="w-7 h-7 rounded-lg bg-surface-muted border border-surface-border flex items-center justify-center shrink-0 mt-0.5">
+                        <li key={event.id} className="px-5 py-3 flex items-start gap-3">
+                          <span className="w-8 h-8 rounded-[10px] bg-[var(--de-surface-raised)] border border-[var(--de-border)] flex items-center justify-center shrink-0 mt-0.5">
                             {getAuditCategoryIcon(event.actionCategory)}
                           </span>
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-foreground truncate">
+                              <span className="font-medium text-[var(--de-text)] truncate">
                                 {event.actionLabel}
                               </span>
-                              <span className="font-mono text-[10px] text-foreground-muted tabular-nums shrink-0">
-                                {new Date(event.createdAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                              <span className="font-mono text-[11px] text-[var(--de-text-muted)] tabular-nums shrink-0">
+                                {new Date(event.createdAt).toLocaleDateString("pt-BR", {
+                                  timeZone: "America/Sao_Paulo",
+                                })}
                               </span>
                             </div>
-                            <p className="text-[11px] text-foreground-muted truncate">
+                            <p className="text-[12px] text-[var(--de-text-muted)] truncate">
                               {event.actorName ? `${event.actorName} · ` : ""}
                               {event.summary}
                             </p>
@@ -952,79 +944,70 @@ export default async function DashboardPage() {
                   )}
                 </section>
               ) : (
-                <div className="rounded-2xl border border-surface-border bg-surface px-5 py-4 space-y-1.5 shadow-[var(--shadow-card)]">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+                <div className="de-card px-5 py-4 space-y-1.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                     Permissões de Acesso
                   </p>
-                  <p className="text-xs text-foreground-muted leading-relaxed">
-                    Seu acesso atual (<strong className="text-foreground">{roleInfo.label}</strong>) é voltado às operações diárias. Alterações cadastrais e convites são gerenciados pelos gestores da unidade.
+                  <p className="text-[13px] text-[var(--de-text-muted)] leading-relaxed">
+                    Seu acesso atual (<strong className="text-[var(--de-text)]">{roleInfo.label}</strong>) é voltado às operações diárias. Alterações cadastrais e convites são gerenciados pelos gestores da unidade.
                   </p>
                 </div>
               )}
 
-              {/* 4. Alternador Multiempresa (quando > 1 unidade) */}
-              {userTenants.length > 1 && (
-                <QuickTenantSwitcher
-                  tenants={userTenants}
-                  activeTenantId={activeContext.tenantId}
-                />
-              )}
-
-              {/* 5. Ficha Técnica Compacta da Unidade */}
               <section
                 aria-label="Ficha técnica da unidade"
-                className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-[var(--shadow-card)]"
+                className="de-card overflow-hidden"
               >
-                <div className="px-5 py-3.5 border-b border-surface-border flex items-center justify-between gap-2">
-                  <h2 className="font-display text-sm font-bold text-foreground tracking-tight">
+                <div className="px-5 py-4 border-b border-[var(--de-border)] flex items-center justify-between gap-2">
+                  <h2 className="de-font-title text-[16px] font-semibold text-[var(--de-text)]">
                     Ficha da Unidade
                   </h2>
                   {canManageTeam && (
                     <Link
                       href="/dashboard/configuracoes"
                       prefetch={false}
-                      className="text-xs font-semibold text-accent hover:underline"
+                      className="text-[12.5px] font-medium text-[var(--de-accent)] hover:underline"
                     >
                       Editar
                     </Link>
                   )}
                 </div>
 
-                <dl className="divide-y divide-surface-border text-xs">
+                <dl className="divide-y divide-[var(--de-border)] text-[13px]">
                   <div className="px-5 py-2.5 flex items-center justify-between gap-3">
-                    <dt className="text-foreground-muted">Nome Fantasia</dt>
-                    <dd className="font-semibold text-foreground text-right truncate">
+                    <dt className="text-[var(--de-text-muted)]">Nome Fantasia</dt>
+                    <dd className="font-medium text-[var(--de-text)] text-right truncate">
                       {tenantSettings?.display_name || activeContext.tenantName}
                     </dd>
                   </div>
                   <div className="px-5 py-2.5 flex items-center justify-between gap-3">
-                    <dt className="text-foreground-muted">Slug</dt>
-                    <dd className="font-mono text-foreground text-right truncate">
+                    <dt className="text-[var(--de-text-muted)]">Slug</dt>
+                    <dd className="font-mono text-xs text-[var(--de-text)] text-right truncate">
                       {activeContext.slug}
                     </dd>
                   </div>
                   <div className="px-5 py-2.5 flex items-center justify-between gap-3">
-                    <dt className="text-foreground-muted flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-foreground-muted" aria-hidden="true" />
+                    <dt className="text-[var(--de-text-muted)] flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-[var(--de-text-muted)]" aria-hidden="true" />
                       <span>Contato</span>
                     </dt>
-                    <dd className="font-mono text-[11px] text-foreground text-right truncate">
+                    <dd className="font-mono text-xs text-[var(--de-text)] text-right truncate">
                       {tenantSettings?.contact_email || "Não informado"}
                     </dd>
                   </div>
                   <div className="px-5 py-2.5 flex items-center justify-between gap-3">
-                    <dt className="text-foreground-muted flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-foreground-muted" aria-hidden="true" />
+                    <dt className="text-[var(--de-text-muted)] flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-[var(--de-text-muted)]" aria-hidden="true" />
                       <span>Região</span>
                     </dt>
-                    <dd className="font-medium text-foreground text-right truncate">
+                    <dd className="font-medium text-[var(--de-text)] text-right truncate">
                       {tenantSettings?.locale || "pt-BR"} ·{" "}
                       {tenantSettings?.timezone?.replace("America/", "") || "Sao_Paulo"}
                     </dd>
                   </div>
                 </dl>
               </section>
-            </aside>
+            </div>
           </div>
         </div>
       )}
@@ -1032,62 +1015,62 @@ export default async function DashboardPage() {
       {/* CENÁRIO 3: Onboarding Corporativo para Usuário Sem Empresa */}
       {userTenants.length === 0 && !sessionUser.isPlatformAdmin && (
         <div className="space-y-8">
-          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-surface-border">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-[var(--de-border)]">
             <div className="space-y-2 max-w-2xl">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-accent)]">
                 Olá, {sessionUser.fullName} · Onboarding Corporativo
               </p>
-              <h1 className="font-display text-[1.875rem] sm:text-[2.375rem] font-bold tracking-[-0.03em] text-foreground leading-[1.06]">
+              <h1 className="de-page-title text-[var(--de-text)]">
                 Nenhum Estabelecimento Vinculado
               </h1>
-              <p className="text-sm text-foreground-muted leading-relaxed">
+              <p className="text-sm text-[var(--de-text-muted)] leading-relaxed">
                 Sua conta ainda não está associada a nenhuma empresa na plataforma. Solicite um convite ao proprietário ou gestor do estabelecimento para liberar os módulos operacionais.
               </p>
             </div>
 
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors self-start sm:self-end shrink-0"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl border border-[var(--de-border)] bg-[var(--de-surface)] hover:bg-[var(--de-surface-raised)] text-xs font-semibold text-[var(--de-text)] transition-colors self-start sm:self-end shrink-0"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-foreground-muted" aria-hidden="true" />
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--de-text-muted)]" aria-hidden="true" />
               <span>Verificar vínculos</span>
             </Link>
           </header>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div className="pt-4 border-t-2 border-accent space-y-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+              <div className="pt-4 border-t-2 border-[var(--de-accent)] space-y-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-accent)]">
                   01 · Solicitação
                 </span>
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="de-font-title text-sm font-semibold text-[var(--de-text)]">
                   Informe seu e-mail
                 </h2>
-                <p className="text-xs text-foreground-muted leading-relaxed">
+                <p className="text-xs text-[var(--de-text-muted)] leading-relaxed">
                   Compartilhe seu endereço corporativo com o administrador da empresa.
                 </p>
               </div>
 
-              <div className="pt-4 border-t-2 border-surface-border space-y-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+              <div className="pt-4 border-t-2 border-[var(--de-border)] space-y-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                   02 · Convite
                 </span>
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="de-font-title text-sm font-semibold text-[var(--de-text)]">
                   Aceite o link seguro
                 </h2>
-                <p className="text-xs text-foreground-muted leading-relaxed">
+                <p className="text-xs text-[var(--de-text-muted)] leading-relaxed">
                   O gestor emitirá um link único definindo seu papel na unidade.
                 </p>
               </div>
 
-              <div className="pt-4 border-t-2 border-surface-border space-y-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+              <div className="pt-4 border-t-2 border-[var(--de-border)] space-y-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                   03 · Operação
                 </span>
-                <h2 className="font-display text-sm font-bold text-foreground">
+                <h2 className="de-font-title text-sm font-semibold text-[var(--de-text)]">
                   Liberação imediata
                 </h2>
-                <p className="text-xs text-foreground-muted leading-relaxed">
+                <p className="text-xs text-[var(--de-text-muted)] leading-relaxed">
                   Ao confirmar o convite, o ambiente operacional abrirá automaticamente.
                 </p>
               </div>
@@ -1095,35 +1078,35 @@ export default async function DashboardPage() {
 
             <section
               aria-label="Dados da conta"
-              className="lg:col-span-5 rounded-2xl border border-surface-border bg-surface overflow-hidden"
+              className="lg:col-span-5 de-card overflow-hidden"
             >
-              <div className="px-5 py-3.5 border-b border-surface-border">
-                <h3 className="font-display text-sm font-bold text-foreground">
+              <div className="px-5 py-3.5 border-b border-[var(--de-border)]">
+                <h3 className="de-font-title text-sm font-semibold text-[var(--de-text)]">
                   Dados da Sua Conta
                 </h3>
               </div>
-              <dl className="divide-y divide-surface-border text-xs">
+              <dl className="divide-y divide-[var(--de-border)] text-xs">
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-foreground-muted">Titular</dt>
-                  <dd className="font-semibold text-foreground text-right truncate">
+                  <dt className="text-[var(--de-text-muted)]">Titular</dt>
+                  <dd className="font-semibold text-[var(--de-text)] text-right truncate">
                     {sessionUser.fullName}
                   </dd>
                 </div>
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-foreground-muted">E-mail de Acesso</dt>
-                  <dd className="font-mono text-[11px] text-foreground text-right truncate">
+                  <dt className="text-[var(--de-text-muted)]">E-mail de Acesso</dt>
+                  <dd className="font-mono text-[11px] text-[var(--de-text)] text-right truncate">
                     {sessionUser.email}
                   </dd>
                 </div>
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-foreground-muted">Situação</dt>
-                  <dd className="font-semibold text-amber-700 dark:text-amber-300 text-right">
+                  <dt className="text-[var(--de-text-muted)]">Situação</dt>
+                  <dd className="font-semibold text-[var(--de-warning)] text-right">
                     Aguardando convite
                   </dd>
                 </div>
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-foreground-muted">Empresas Vinculadas</dt>
-                  <dd className="font-semibold text-foreground text-right">
+                  <dt className="text-[var(--de-text-muted)]">Empresas Vinculadas</dt>
+                  <dd className="font-semibold text-[var(--de-text)] text-right">
                     Nenhum vínculo
                   </dd>
                 </div>
@@ -1135,28 +1118,28 @@ export default async function DashboardPage() {
 
       {/* CENÁRIO 4: Ponte Executiva do Administrador Global */}
       {sessionUser.isPlatformAdmin && (
-        <div className="space-y-6">
+        <div className="space-y-6 mt-6">
           {!activeContext && (
-            <header className="pb-5 border-b border-surface-border">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+            <header className="pb-5 border-b border-[var(--de-border)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-accent)]">
                 Administração Central · {sessionUser.email}
               </p>
-              <h1 className="font-display text-[1.875rem] sm:text-[2.375rem] font-bold tracking-[-0.03em] text-foreground leading-[1.06] mt-1">
+              <h1 className="de-page-title text-[var(--de-text)] mt-1">
                 Olá, {sessionUser.fullName}
               </h1>
             </header>
           )}
 
-          <div className="rounded-2xl border border-[#232A3E] bg-gradient-to-r from-[#0F111E] via-[#131329] to-[#1D153A] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="de-card de-kpi-highlighted text-[var(--de-text)] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#B9A4FF]">
+              <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--de-accent)]">
                 <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Administrador Global DevEssent</span>
               </div>
-              <h2 className="font-display text-xl font-bold tracking-tight text-white">
+              <h2 className="de-section-title text-[var(--de-text)]">
                 Console Central de Governança SaaS
               </h2>
-              <p className="text-xs sm:text-sm text-[#B8C0D6] leading-relaxed">
+              <p className="text-[13.5px] text-[var(--de-text-muted)] leading-relaxed">
                 Supervisione empresas cadastradas, provisione novos estabelecimentos e configure a identidade visual das vitrines no módulo técnico.
               </p>
             </div>
@@ -1165,14 +1148,14 @@ export default async function DashboardPage() {
               <Link
                 href="/admin/sites"
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-white/15 bg-white/10 text-white text-xs font-semibold hover:bg-white/15 transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-[var(--de-border)] bg-[var(--de-surface)] text-[var(--de-text)] text-xs font-semibold hover:bg-[var(--de-surface-raised)] transition-colors"
               >
                 <span>Customização de Sites</span>
               </Link>
               <Link
                 href="/admin"
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-accent text-white text-xs font-semibold hover:bg-accent-secondary transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[var(--de-accent)] text-[var(--de-accent-on)] text-xs font-semibold hover:opacity-95 transition-opacity"
               >
                 <span>Acessar Console Global</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

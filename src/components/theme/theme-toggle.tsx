@@ -58,11 +58,11 @@ export function ThemeToggle({
     <div
       role="group"
       aria-label="Alternar tema de aparência"
-      className={`inline-flex items-center p-0.5 rounded-lg border ${
+      className={`inline-flex items-center p-1 rounded-full border ${
         onDarkSurface
-          ? "border-white/15 bg-white/8"
-          : "border-surface-border bg-surface-muted/75"
-      }`}
+          ? "border-white/15 bg-white/10"
+          : "border-[var(--de-border,var(--surface-border))] bg-[var(--de-surface,var(--surface))]"
+      } ${compact ? "h-11 gap-0.5" : "gap-1"}`}
     >
       {options.map(({ value, label, icon: Icon }) => {
         const isActive = mode === value;
@@ -74,17 +74,19 @@ export function ThemeToggle({
             aria-pressed={isActive}
             aria-label={`Tema ${label}`}
             title={`Tema ${label}`}
-            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[6px] text-[12px] font-medium transition-colors ${
+            className={`inline-flex items-center justify-center gap-1.5 ${
+              compact ? "w-8 h-8 rounded-full" : "px-2.5 py-1.5 rounded-full"
+            } text-[12px] font-medium transition-colors cursor-pointer ${
               isActive
                 ? onDarkSurface
                   ? "bg-white/15 text-white shadow-sm"
-                  : "bg-surface text-foreground shadow-sm border border-surface-border/70"
+                  : "bg-[var(--de-surface-raised,var(--surface-muted))] text-[var(--de-text,var(--foreground))] border border-[var(--de-border,var(--surface-border))]"
                 : onDarkSurface
                 ? "text-white/65 hover:text-white border border-transparent"
-                : "text-foreground-muted hover:text-foreground border border-transparent"
+                : "text-[var(--de-text-muted,var(--foreground-muted))] hover:text-[var(--de-text,var(--foreground))] border border-transparent"
             }`}
           >
-            <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
             {!compact && <span className="hidden sm:inline">{label}</span>}
           </button>
         );

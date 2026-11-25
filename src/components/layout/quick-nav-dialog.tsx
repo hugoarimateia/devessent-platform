@@ -249,13 +249,13 @@ export function QuickNavCommand({
         type="button"
         onClick={openDialog}
         aria-label="Abrir busca rápida na plataforma (Ctrl+K)"
-        className="hidden md:inline-flex items-center justify-between gap-4 w-56 xl:w-72 h-9 px-3 rounded-xl border border-surface-border bg-surface/90 hover:bg-surface-muted/70 text-xs text-foreground-muted transition-colors cursor-pointer"
+        className="hidden md:inline-flex items-center justify-between gap-3 md:w-44 lg:w-52 xl:w-[340px] min-w-0 shrink h-11 px-4 rounded-full border border-[var(--de-border)] bg-[var(--de-surface)] hover:border-[var(--de-border-strong)] hover:bg-[var(--de-surface-raised)]/65 text-[13.5px] text-[var(--de-text-muted)] transition-colors cursor-pointer"
       >
-        <span className="inline-flex items-center gap-2 truncate">
-          <Search className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
-          <span className="truncate">Buscar no DevEssent...</span>
+        <span className="inline-flex items-center gap-2.5 truncate">
+          <Search className="w-4 h-4 shrink-0 opacity-80" aria-hidden="true" />
+          <span className="truncate">Buscar na DevEssent...</span>
         </span>
-        <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-surface-muted border border-surface-border text-foreground-muted shrink-0">
+        <kbd className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[var(--de-surface-raised)] border border-[var(--de-border)] text-[var(--de-text-muted)] shrink-0">
           ⌘ K
         </kbd>
       </button>

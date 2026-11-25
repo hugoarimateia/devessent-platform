@@ -1,14 +1,8 @@
 import * as React from "react";
 import Link from "next/link";
-import {
-  Plus,
-  ExternalLink,
-  UserPlus,
-  Settings,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { CompanyAvatar } from "@/components/ui/company-avatar";
-import { RoleBadge } from "@/components/ui/role-badge";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { ROLE_DISPLAY_MAP } from "@/lib/theme/tenant-brand";
 import type { MembershipRole } from "@/types/database.types";
 
 interface DashboardBannerProps {
@@ -31,118 +25,63 @@ interface DashboardBannerProps {
 }
 
 /**
- * Cabeçalho Executivo do Painel Interno — Redesign Definitivo V4.3 (Refs 06 & 07).
- * - Saudação editorial limpa ("Olá, <Nome>.") + traço lilás institucional +
- *   identificação real da empresa ativa com `CompanyAvatar` (ícone business oficial,
- *   jamais iniciais AD/VD), badges RBAC/status e ações contextuais reais.
+ * Cabeçalho limpo de boas-vindas fiel à referência `01_DASHBOARD_APROVADO.png` / `07_DETALHE_TOPO.png`.
+ * - Mantém "Olá, <Nome>." em Sora 600 + subtítulo claro em Inter 400 sem barra redundante acima dos KPIs.
+ * - Preserva contexto real da unidade ativa e CTA principal autorizado de forma discreta.
  */
 export function DashboardBanner({
   tenantName,
-  tenantSlug,
   logoUrl,
-  segmentTag,
   role,
   userFirstName,
   retailActive,
-  storeSlug,
   canManageProducts,
-  canManageTeam,
 }: DashboardBannerProps) {
+  const roleLabel =
+    role === "platform_admin"
+      ? "Admin Global"
+      : ROLE_DISPLAY_MAP[role]?.shortLabel || role;
+
   return (
-    <section
+    <header
       aria-label="Resumo executivo do estabelecimento"
-      className="space-y-4 pt-1"
+      className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1"
     >
-      {/* Linha 1: Saudação Editorial (Ref 06/07) + Ações Reais */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-        <div className="space-y-2.5 min-w-0">
-          <div className="space-y-1">
-            <p className="font-display text-[1.85rem] sm:text-[2.35rem] font-bold tracking-[-0.035em] text-foreground leading-[1.06]">
-              Olá, {userFirstName}.
-            </p>
-            <p className="text-sm text-foreground-muted leading-relaxed">
-              Acompanhe o desempenho da sua empresa no DevEssent Platform.
-            </p>
-          </div>
-          <span
-            aria-hidden="true"
-            className="block h-[3.5px] w-10 rounded-full bg-accent"
-          />
-        </div>
-
-        {/* Ações Contextuais Reais (condicionais à permissão e módulos ativos) */}
-        <div className="flex items-center flex-wrap gap-2.5 shrink-0">
-          {retailActive && canManageProducts && (
-            <Link
-              href="/dashboard/retail/produtos/novo"
-              prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-accent text-accent-foreground hover:opacity-95 text-xs sm:text-[13px] font-semibold shadow-sm transition-opacity"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Novo Produto</span>
-            </Link>
-          )}
-
-          {retailActive && storeSlug && (
-            <a
-              href={`/loja/${storeSlug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-xs sm:text-[13px] font-semibold text-foreground transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span>Ver Vitrine</span>
-            </a>
-          )}
-
-          {canManageTeam && (
-            <Link
-              href="/dashboard/membros"
-              prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-xs sm:text-[13px] font-semibold text-foreground transition-colors"
-            >
-              <UserPlus className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span>Gerenciar Equipe</span>
-            </Link>
-          )}
-
-          {!retailActive && canManageTeam && (
-            <Link
-              href="/dashboard/configuracoes"
-              prefetch={false}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-xs sm:text-[13px] font-semibold text-foreground transition-colors"
-            >
-              <Settings className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span>Ajustes da Unidade</span>
-            </Link>
-          )}
-        </div>
+      <div className="min-w-0">
+        <h1 className="de-page-title text-[var(--de-text)]">
+          Olá, {userFirstName}.
+        </h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-[var(--de-text-muted)]">
+          Acompanhe o desempenho da sua empresa na DevEssent Platform.
+        </p>
       </div>
 
-      {/* Linha 2: Faixa limpa de contexto do estabelecimento ativo (preserva heading + slug + RBAC) */}
-      <div className="rounded-2xl border border-surface-border bg-surface/90 backdrop-blur-md px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <CompanyAvatar logoUrl={logoUrl} name={tenantName} size="md" />
-          <div className="min-w-0">
-            <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
-              <h1 className="font-display text-base sm:text-lg font-bold tracking-[-0.02em] text-foreground truncate">
-                {tenantName}
-              </h1>
-              <span className="font-mono text-[11px] text-foreground-muted">
-                /{tenantSlug}
-              </span>
-            </div>
-            <p className="text-xs text-foreground-muted truncate">
-              {segmentTag} · Operação Multiempresa
-            </p>
-          </div>
+      <div className="flex items-center flex-wrap gap-2.5 shrink-0">
+        <div
+          className="inline-flex items-center gap-2 h-10 px-3 rounded-full border border-[var(--de-border)] bg-[var(--de-surface)] text-xs text-[var(--de-text-secondary)]"
+          title={`${tenantName} · ${roleLabel}`}
+        >
+          <CompanyAvatar logoUrl={logoUrl} name={tenantName} size="xs" />
+          <span className="font-medium text-[var(--de-text)] max-w-[160px] truncate">
+            {tenantName}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--de-positive-bg)] text-[var(--de-positive)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+            Ativo
+          </span>
         </div>
 
-        <div className="flex items-center flex-wrap gap-2 shrink-0">
-          <StatusBadge status="active" label="Estabelecimento Ativo" />
-          <RoleBadge role={role} showPrefix />
-        </div>
+        {retailActive && canManageProducts && (
+          <Link
+            href="/dashboard/retail/produtos/novo"
+            prefetch={false}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[var(--de-accent)] text-[var(--de-accent-on)] hover:opacity-95 text-[13px] font-semibold transition-opacity"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Novo Produto</span>
+          </Link>
+        )}
       </div>
-    </section>
+    </header>
   );
 }

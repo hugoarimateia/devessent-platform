@@ -29,15 +29,15 @@ export function Topbar({
   onOpenMobileMenu,
 }: TopbarProps) {
   return (
-    <header className="w-full h-16 border-b border-surface-border/75 bg-background/85 backdrop-blur-xl sticky top-0 z-30">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2 sm:gap-4">
-        {/* Esquerda: Menu mobile + Marca compacta no mobile + Busca rápida real ⌘K + Seletor de unidade */}
+    <header className="de-topbar flex-none relative z-20 w-full h-[68px] lg:h-[74px] border-b border-[var(--de-border)]/55 bg-[var(--de-bg)]/75 backdrop-blur-md">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-[clamp(16px,2.2vw,34px)] h-full flex items-center justify-between gap-2.5 sm:gap-4">
+        {/* Esquerda: Menu mobile + Busca pílula ⌘K + Seletor discreto de unidade */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Abrir menu de navegação"
-            className="lg:hidden p-2 rounded-xl border border-surface-border bg-surface text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors shrink-0 cursor-pointer"
+            className="lg:hidden p-2 rounded-full border border-[var(--de-border)] bg-[var(--de-surface)] text-[var(--de-text-muted)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)] transition-colors shrink-0 cursor-pointer"
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -47,7 +47,7 @@ export function Topbar({
             className="hidden sm:flex lg:hidden items-center shrink-0 pr-1"
             aria-label="Início DevEssent"
           >
-            <BrandLogo size="sm" />
+            <BrandLogo compact size="sm" />
           </Link>
 
           <QuickNavCommand
@@ -58,27 +58,31 @@ export function Topbar({
           />
 
           {contextMode === "platform" ? (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-surface-border text-foreground text-xs font-semibold min-w-0">
-              <Shield className="w-3.5 h-3.5 text-accent shrink-0" />
+            <div className="inline-flex items-center gap-2 px-3.5 h-10 rounded-full bg-[var(--de-surface)] border border-[var(--de-border)] text-[var(--de-text)] text-xs font-medium min-w-0">
+              <Shield className="w-3.5 h-3.5 text-[var(--de-accent)] shrink-0" />
               <span className="truncate">Console Global</span>
             </div>
           ) : tenants.length > 0 && activeTenantId ? (
-            <TenantSelector
-              tenants={tenants}
-              activeTenantId={activeTenantId}
-              activeRole={activeRole}
-            />
+            <div className="min-w-0 max-w-[195px] md:max-w-[175px] lg:max-w-[195px] xl:max-w-none">
+              <TenantSelector
+                tenants={tenants}
+                activeTenantId={activeTenantId}
+                activeRole={activeRole}
+              />
+            </div>
           ) : (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-surface-border text-foreground-muted text-xs font-medium min-w-0">
+            <div className="inline-flex items-center gap-2 px-3.5 h-10 rounded-full bg-[var(--de-surface)] border border-[var(--de-border)] text-[var(--de-text-muted)] text-xs font-medium min-w-0">
               <Building2 className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">Onboarding</span>
             </div>
           )}
         </div>
 
-        {/* Direita: Alternador de Tema + Menu interativo da conta com Avatar Silhueta V4 */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <ThemeToggle compact />
+        {/* Direita: Alternador de Tema (>= sm; no mobile fica no drawer) + Pílula da Conta */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="hidden sm:flex shrink-0">
+            <ThemeToggle compact />
+          </div>
           <UserMenu
             user={user}
             contextMode={contextMode}

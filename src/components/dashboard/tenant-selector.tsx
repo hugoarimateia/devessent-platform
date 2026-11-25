@@ -72,7 +72,7 @@ export function TenantSelector({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={isPending || tenants.length <= 1}
-        className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border border-surface-border bg-surface hover:bg-surface-muted/80 text-xs transition-colors text-left max-w-full ${
+        className={`flex items-center gap-2.5 h-11 px-3 rounded-full border border-[var(--de-border)] bg-[var(--de-surface)] hover:border-[var(--de-border-strong)] hover:bg-[var(--de-surface-raised)]/65 text-xs transition-colors text-left max-w-full ${
           tenants.length > 1 ? "cursor-pointer" : "cursor-default"
         }`}
         aria-expanded={tenants.length > 1 ? isOpen : undefined}
@@ -81,20 +81,15 @@ export function TenantSelector({
       >
         <CompanyAvatar name={activeTenant.name} size="xs" />
 
-        <div className="min-w-0 flex items-center gap-2 pr-0.5">
-          <span className="font-semibold text-[13px] text-foreground truncate max-w-[110px] sm:max-w-[200px]">
+        <div className="min-w-0 flex items-center gap-1.5 pr-0.5">
+          <span className="font-medium text-[13px] text-[var(--de-text)] truncate max-w-[110px] sm:max-w-[190px]">
             {activeTenant.name}
           </span>
-          <span className="hidden sm:inline text-[11px] text-foreground-muted">
-            / {roleInfo.shortLabel}
+          <span className="hidden xl:inline text-[11.5px] text-[var(--de-text-muted)]">
+            · {roleInfo.shortLabel}
           </span>
-          {tenants.length > 1 && (
-            <span className="hidden md:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-muted text-foreground-muted tabular-nums">
-              {tenants.length}
-            </span>
-          )}
           {activeTenant.status === "suspended" && (
-            <span className="text-[10px] font-semibold text-red-600 dark:text-red-400">
+            <span className="text-[10px] font-semibold text-[var(--de-negative)]">
               • Suspenso
             </span>
           )}
@@ -102,7 +97,7 @@ export function TenantSelector({
 
         {tenants.length > 1 && (
           <ChevronDown
-            className={`w-3.5 h-3.5 text-foreground-muted transition-transform shrink-0 ${
+            className={`w-3.5 h-3.5 text-[var(--de-text-muted)] transition-transform shrink-0 ${
               isOpen ? "rotate-180" : ""
             }`}
             aria-hidden="true"
