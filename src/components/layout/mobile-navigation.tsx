@@ -200,7 +200,7 @@ export function MobileNavigation({
     >
       {open && (
         <div className="flex flex-col h-full">
-          <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--de-border)]">
+          <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--de-shell-divider)]">
             <div className="flex flex-col items-start gap-0.5">
               <BrandLogo size="md" />
               <span className="pl-[31px] text-[9.5px] font-medium uppercase tracking-[0.26em] text-[var(--de-text-muted)] leading-none">
@@ -244,7 +244,7 @@ export function MobileNavigation({
                 {activeTenant && (
                   <nav
                     aria-label="Navegação Retail móvel"
-                    className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                    className="space-y-1 pt-3 border-t border-[var(--de-shell-divider)]"
                   >
                     <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                       Comercial · Retail
@@ -264,7 +264,7 @@ export function MobileNavigation({
                 {activeTenant && (
                   <nav
                     aria-label="Configurações móveis"
-                    className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                    className="space-y-1 pt-3 border-t border-[var(--de-shell-divider)]"
                   >
                     <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                       Configurações
@@ -278,7 +278,7 @@ export function MobileNavigation({
             )}
 
             {user.isPlatformAdmin && (
-              <div className="pt-3 border-t border-[var(--de-border)] space-y-1">
+              <div className="pt-3 border-t border-[var(--de-shell-divider)] space-y-1">
                 <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                   Alternar Contexto
                 </p>
@@ -307,7 +307,7 @@ export function MobileNavigation({
             )}
           </div>
 
-          <div className="p-4 border-t border-[var(--de-border)] space-y-3 bg-[var(--de-surface)]">
+          <div className="p-4 border-t border-[var(--de-shell-divider)] space-y-3 bg-[var(--de-surface)]">
             {activeTenant && contextMode !== "platform" && (
               <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-[13px] border border-[var(--de-border)] bg-[var(--de-surface-raised)]/75">
                 <CompanyAvatar name={activeTenant.name} size="xs" />

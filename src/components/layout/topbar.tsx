@@ -29,7 +29,7 @@ export function Topbar({
   onOpenMobileMenu,
 }: TopbarProps) {
   return (
-    <header className="de-topbar flex-none relative z-20 w-full h-[68px] lg:h-[74px] border-b border-[var(--de-border)]/55 bg-[var(--de-bg)]/75 backdrop-blur-md">
+    <header className="de-topbar flex-none relative z-20 w-full h-[68px] lg:h-[74px] border-b border-[var(--de-shell-divider)] bg-[var(--de-bg)]/75 backdrop-blur-md">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-[clamp(16px,2.2vw,34px)] h-full flex items-center justify-between gap-2.5 sm:gap-4">
         {/* Esquerda: Menu mobile + Busca pílula ⌘K + Seletor discreto de unidade */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">

@@ -248,7 +248,7 @@ export function Sidebar({
             {activeTenant && (
               <nav
                 aria-label="Menu comercial Retail"
-                className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                className="space-y-1 pt-3 border-t border-[var(--de-shell-divider)]"
               >
                 {!collapsed && (
                   <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
@@ -270,7 +270,7 @@ export function Sidebar({
             {activeTenant && (
               <nav
                 aria-label="Menu de configurações"
-                className="space-y-1 pt-3 border-t border-[var(--de-border)]/75"
+                className="space-y-1 pt-3 border-t border-[var(--de-shell-divider)]"
               >
                 {!collapsed && (
                   <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
@@ -286,7 +286,7 @@ export function Sidebar({
         )}
 
         {user.isPlatformAdmin && (
-          <div className="pt-3 border-t border-[var(--de-border)]/75 space-y-1">
+          <div className="pt-3 border-t border-[var(--de-shell-divider)] space-y-1">
             {!collapsed && (
               <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--de-text-muted)]">
                 Administração
@@ -328,7 +328,7 @@ export function Sidebar({
       </div>
 
       {/* Rodapé com empresa ativa e acesso ao módulo/vitrine */}
-      <div className="de-sidebar-footer flex-none px-4 py-4 border-t border-[var(--de-border)]/65 bg-[var(--de-sidebar)]">
+      <div className="de-sidebar-footer flex-none px-4 py-4 border-t border-[var(--de-shell-divider)] bg-[var(--de-sidebar)]">
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
             {activeTenant && contextMode !== "platform" && (
