@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { CompanyAvatar } from "@/components/ui/company-avatar";
+import {
+  shouldPrefetchRoute,
+  useNavigationProgress,
+} from "./navigation-transition";
 import type { SessionUser } from "@/core/auth/types/auth.types";
 import type { UserTenantSummary } from "@/core/tenants";
 
@@ -56,7 +60,7 @@ function SidebarNavItemContent({
   return (
     <span
       data-nav-pending={pending ? "true" : undefined}
-      className={`de-nav-item group relative w-full transition-colors duration-150 ${
+      className={`de-nav-item group relative w-full ${
         collapsed ? "justify-center px-2" : "px-3.5 gap-3.5"
       } ${
         isHighlighted
@@ -66,7 +70,7 @@ function SidebarNavItemContent({
     >
       <Icon
         strokeWidth={1.8}
-        className={`w-[22px] h-[22px] shrink-0 transition-colors ${
+        className={`w-[22px] h-[22px] shrink-0 transition-colors duration-150 ${
           isHighlighted
             ? "text-[var(--de-active-on)]"
             : "text-[var(--de-text-muted)] group-hover:text-[var(--de-text)]"
@@ -74,12 +78,6 @@ function SidebarNavItemContent({
         aria-hidden="true"
       />
       {!collapsed && <span className="truncate flex-1">{label}</span>}
-      {pending && !collapsed && (
-        <span
-          aria-hidden="true"
-          className="w-1.5 h-1.5 rounded-full bg-[var(--de-accent-soft)] animate-ping shrink-0"
-        />
-      )}
     </span>
   );
 }
@@ -94,6 +92,7 @@ export function Sidebar({
   onToggleCollapse,
 }: SidebarProps) {
   const pathname = usePathname();
+  const { pendingHref, startNavigation } = useNavigationProgress();
 
   const activeTenant =
     tenants.find((t) => t.tenantId === activeTenantId) || tenants[0];
@@ -155,23 +154,27 @@ export function Sidebar({
     label: string,
     Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>,
     isActive: boolean
-  ) => (
-    <Link
-      key={href}
-      href={href}
-      prefetch={false}
-      aria-current={isActive ? "page" : undefined}
-      title={collapsed ? label : undefined}
-      className="block rounded-[13px]"
-    >
-      <SidebarNavItemContent
-        label={label}
-        Icon={Icon}
-        isActive={isActive}
-        collapsed={collapsed}
-      />
-    </Link>
-  );
+  ) => {
+    const isOptimisticActive = pendingHref ? pendingHref === href : isActive;
+    return (
+      <Link
+        key={href}
+        href={href}
+        prefetch={shouldPrefetchRoute(href)}
+        onClick={() => startNavigation(href)}
+        aria-current={isActive ? "page" : undefined}
+        title={collapsed ? label : undefined}
+        className="block rounded-[13px]"
+      >
+        <SidebarNavItemContent
+          label={label}
+          Icon={Icon}
+          isActive={isOptimisticActive}
+          collapsed={collapsed}
+        />
+      </Link>
+    );
+  };
 
   return (
     <aside
@@ -295,11 +298,12 @@ export function Sidebar({
             {contextMode === "platform" ? (
               <Link
                 href="/dashboard"
-                prefetch={false}
+                prefetch={shouldPrefetchRoute("/dashboard")}
+                onClick={() => startNavigation("/dashboard")}
                 title={collapsed ? "Área de Trabalho" : undefined}
                 className={`de-nav-item ${
                   collapsed ? "justify-center px-2" : "justify-between px-3.5"
-                } text-[var(--de-text-secondary)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)] transition-colors`}
+                } text-[var(--de-text-secondary)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]`}
               >
                 <span className="flex items-center gap-3.5 min-w-0">
                   <Layers className="w-[22px] h-[22px] text-[var(--de-accent)] shrink-0" strokeWidth={1.8} />
@@ -310,11 +314,12 @@ export function Sidebar({
             ) : (
               <Link
                 href="/admin"
-                prefetch={false}
+                prefetch={shouldPrefetchRoute("/admin")}
+                onClick={() => startNavigation("/admin")}
                 title={collapsed ? "Console Global" : undefined}
                 className={`de-nav-item ${
                   collapsed ? "justify-center px-2" : "justify-between px-3.5"
-                } font-medium text-[var(--de-accent)] hover:bg-[var(--de-surface-raised)] transition-colors`}
+                } font-medium text-[var(--de-accent)] hover:bg-[var(--de-surface-raised)]`}
               >
                 <span className="flex items-center gap-3.5 min-w-0">
                   <Shield className="w-[22px] h-[22px] shrink-0" strokeWidth={1.8} />
@@ -334,7 +339,8 @@ export function Sidebar({
             {activeTenant && contextMode !== "platform" && (
               <Link
                 href="/dashboard/configuracoes"
-                prefetch={false}
+                prefetch={shouldPrefetchRoute("/dashboard/configuracoes")}
+                onClick={() => startNavigation("/dashboard/configuracoes")}
                 title={`Empresa ativa: ${activeTenant.name}`}
                 aria-label={`Empresa ativa: ${activeTenant.name}`}
                 className="p-1 rounded-full hover:ring-2 hover:ring-[var(--de-accent)]/40 transition-all"
@@ -358,6 +364,7 @@ export function Sidebar({
           <Link
             href="/admin/empresas/nova"
             prefetch={false}
+            onClick={() => startNavigation("/admin/empresas/nova")}
             className="flex items-center justify-between px-4 py-3 rounded-[14px] bg-[var(--de-accent)] text-[var(--de-accent-on)] hover:opacity-95 transition-opacity text-[13px] font-semibold"
           >
             <span>Nova Empresa</span>
@@ -366,7 +373,8 @@ export function Sidebar({
         ) : activeTenant ? (
           <Link
             href="/dashboard/configuracoes"
-            prefetch={false}
+            prefetch={shouldPrefetchRoute("/dashboard/configuracoes")}
+            onClick={() => startNavigation("/dashboard/configuracoes")}
             className="group flex items-center gap-3 px-3.5 py-3 rounded-[14px] border border-[var(--de-border)] bg-[var(--de-surface)] hover:border-[var(--de-border-strong)] hover:bg-[var(--de-surface-raised)] transition-colors"
           >
             <CompanyAvatar name={activeTenant.name} size="sm" />

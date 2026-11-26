@@ -139,12 +139,12 @@ export function AuthShell({ children }: AuthShellProps) {
       <div
         data-devessent-shell="auth"
         data-login-state={isPanelOpen ? "expanded" : "initial"}
-        className="relative min-h-[100svh] w-full overflow-x-clip bg-[#F8F3FB] dark:bg-[#090612] text-[#140C24] dark:text-[#F6F2FF] flex flex-col justify-between"
+        className="relative min-h-[100dvh] w-full lg:overflow-x-clip bg-[#F8F3FB] dark:bg-[#090612] text-[#140C24] dark:text-[#F6F2FF] flex flex-col justify-between"
       >
         {/* ================= CAMADA 1: HERO MINIMALISTA OFICIAL EM FLUTUAÇÃO SUAVE (CSS COMPOSITOR) ================= */}
         <div
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 z-[1] overflow-hidden"
+          className="pointer-events-none select-none fixed inset-0 lg:absolute z-[1] overflow-hidden"
         >
           <div
             data-astronaut-float-stage="true"
@@ -184,15 +184,16 @@ export function AuthShell({ children }: AuthShellProps) {
             </picture>
           </div>
 
-          {/* Scrim suave apenas no mobile quando o card está expandido para máxima legibilidade */}
+          {/* Scrim discreto apenas no mobile (< lg): melhora leitura editorial no Estado A e foco no Estado B */}
+          <div className="lg:hidden absolute inset-x-0 bottom-0 h-[56%] z-[5] bg-gradient-to-t from-[#F8F3FB]/90 via-[#F8F3FB]/50 to-transparent dark:from-[#090612]/85 dark:via-[#090612]/45 dark:to-transparent" />
           {isPanelOpen && (
             <div className="lg:hidden absolute inset-0 z-[6] bg-[#F8F3FB]/60 dark:bg-[#090612]/65 backdrop-blur-[2px] transition-opacity duration-300" />
           )}
         </div>
 
         {/* ================= CAMADA 3: TOPBAR MINIMALISTA OFICIAL (REFS 01 & 02) ================= */}
-        <header className="relative z-30 w-full px-5 sm:px-8 lg:px-14 pt-5 sm:pt-7 pb-3">
-          <div className="mx-auto max-w-[1600px] flex items-center justify-between gap-4">
+        <header className="relative z-30 w-full px-3.5 sm:px-8 lg:px-14 pt-[max(1.25rem,env(safe-area-inset-top))] sm:pt-7 pb-3">
+          <div className="mx-auto max-w-[1600px] flex items-center justify-between gap-1.5 sm:gap-4">
             {/* Esquerda: Logotipo oficial imutável + separador + PLATFORM */}
             <Link
               href={pathname === "/" ? "/" : "/login"}
@@ -203,9 +204,14 @@ export function AuthShell({ children }: AuthShellProps) {
                 }
               }}
               aria-label="DevEssent Platform"
-              className="inline-flex items-center gap-3 sm:gap-3.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF] rounded-lg"
+              className="inline-flex items-center gap-3 sm:gap-3.5 min-w-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF] rounded-lg"
             >
-              <BrandLogo size="lg" />
+              <span className="max-[379px]:hidden inline-flex items-center">
+                <BrandLogo size="lg" />
+              </span>
+              <span className="hidden max-[379px]:inline-flex items-center">
+                <BrandLogo compact size="sm" />
+              </span>
               <span
                 aria-hidden="true"
                 className="hidden sm:inline-block h-5 w-px bg-[#21152F]/20 dark:bg-white/20"
@@ -218,7 +224,7 @@ export function AuthShell({ children }: AuthShellProps) {
             {/* Direita: Entrar | Ainda não é um de nós? + ThemeToggle discreto */}
             <nav
               aria-label="Ações de acesso"
-              className="flex items-center gap-3 sm:gap-5"
+              className="flex items-center gap-1.5 sm:gap-5 shrink-0"
             >
               {isLoginRoute ? (
                 <button
@@ -227,7 +233,7 @@ export function AuthShell({ children }: AuthShellProps) {
                   onClick={openPanel}
                   aria-expanded={isPanelOpen}
                   aria-controls="devessent-login-panel"
-                  className="group relative inline-flex flex-col items-center justify-center px-1.5 py-1 text-[14px] sm:text-[15px] font-semibold tracking-[-0.01em] text-[#140C24] dark:text-[#FFFFFF] hover:text-[#713AC7] dark:hover:text-[#D5B8FF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF] rounded-md"
+                  className="group relative inline-flex flex-col items-center justify-center min-h-[44px] sm:min-h-0 px-2 sm:px-1.5 py-1 text-[14px] sm:text-[15px] font-semibold tracking-[-0.01em] text-[#140C24] dark:text-[#FFFFFF] hover:text-[#713AC7] dark:hover:text-[#D5B8FF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF] rounded-md"
                 >
                   <span>Entrar</span>
                   <span
@@ -273,7 +279,13 @@ export function AuthShell({ children }: AuthShellProps) {
         </header>
 
         {/* ================= CAMADA 4: PALCO PRINCIPAL (ESQUERDA EDITORIAL + DIREITA CARD 3D) ================= */}
-        <main className="relative z-20 flex-1 w-full px-5 sm:px-8 lg:px-14 pb-7 sm:pb-10 pt-2 flex flex-col justify-end lg:justify-center">
+        <main
+          className={`relative z-20 flex-1 w-full px-5 sm:px-8 lg:px-14 flex flex-col lg:justify-center ${
+            isPanelOpen
+              ? "justify-start pt-3 pb-8 sm:pt-4 sm:pb-10 lg:pt-2"
+              : "justify-end pt-2 pb-7 sm:pb-10"
+          }`}
+        >
           <div className="mx-auto w-full max-w-[1600px] flex-1 flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-6 lg:gap-8">
             {/* Coluna Esquerda — Assinatura Oficial sobre o Astronauta (Refs 01 & 02) */}
             <section
@@ -339,7 +351,7 @@ export function AuthShell({ children }: AuthShellProps) {
                       onClick={closePanel}
                       aria-label="Fechar painel de acesso"
                       title="Voltar à tela inicial"
-                      className="absolute top-5 right-5 inline-flex items-center justify-center w-8 h-8 rounded-full text-[#665D73] hover:text-[#140C24] hover:bg-[#21152F]/[0.06] dark:text-[#B9AEC9]/75 dark:hover:text-white dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
+                      className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 inline-flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-full text-[#665D73] hover:text-[#140C24] hover:bg-[#21152F]/[0.06] dark:text-[#B9AEC9]/75 dark:hover:text-white dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -353,7 +365,7 @@ export function AuthShell({ children }: AuthShellProps) {
         </main>
 
         {/* ================= CONTROLE DISCRETO WCAG 2.2.2 DE ANIMAÇÃO DO HERO ================= */}
-        <div className="relative z-30 px-5 sm:px-8 lg:px-14 pb-4 flex items-center justify-between gap-4 pointer-events-none">
+        <div className="relative z-30 px-5 sm:px-8 lg:px-14 pb-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-4 pointer-events-none">
           <span className="sr-only">Hero flutuante oficial da DevEssent Platform</span>
           <div className="ml-auto pointer-events-auto flex items-center gap-2">
             <button
@@ -369,7 +381,7 @@ export function AuthShell({ children }: AuthShellProps) {
                   ? "Retomar animação de flutuação do astronauta"
                   : "Pausar animação de flutuação do astronauta"
               }
-              className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border border-[#21152F]/15 dark:border-white/15 bg-white/75 dark:bg-[#140E22]/80 backdrop-blur-md text-[11px] font-medium text-[#4A3D61] dark:text-[#C8BFE0]/85 hover:text-[#140C24] dark:hover:text-white hover:border-[#7C3AED]/40 dark:hover:border-[#B788FF]/45 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 px-3 sm:px-2.5 rounded-full border border-[#21152F]/15 dark:border-white/15 bg-white/75 dark:bg-[#140E22]/80 backdrop-blur-md text-[11px] font-medium text-[#4A3D61] dark:text-[#C8BFE0]/85 hover:text-[#140C24] dark:hover:text-white hover:border-[#7C3AED]/40 dark:hover:border-[#B788FF]/45 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#B788FF]"
             >
               {isFloatPaused ? (
                 <Play className="w-3 h-3" aria-hidden="true" />

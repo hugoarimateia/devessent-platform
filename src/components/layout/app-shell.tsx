@@ -5,6 +5,11 @@ import * as React from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { MobileNavigation } from "./mobile-navigation";
+import {
+  NavigationProgressProvider,
+  NavigationProgressBar,
+  RouteTransitionStage,
+} from "./navigation-transition";
 import { useTheme } from "@/components/theme/theme-provider";
 import { resolveTenantBrand } from "@/lib/theme/tenant-brand";
 import type { SessionUser } from "@/core/auth/types/auth.types";
@@ -61,85 +66,90 @@ export function AppShell({
   }, [activeTenant]);
 
   return (
-    <div
-      data-devessent-shell="app"
-      data-theme={resolvedTheme}
-      style={
-        tenantBrand ? (tenantBrand.cssVariables as React.CSSProperties) : undefined
-      }
-      className="de-shell relative bg-[var(--de-bg)] text-[var(--de-text)] flex overflow-x-clip"
-    >
-      <Sidebar
-        user={user}
-        contextMode={contextMode}
-        tenants={tenants}
-        activeTenantId={activeTenantId}
-        activeRole={activeRole}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-      />
-
-      <div className="de-workspace relative">
-        {/* Atmosfera planetária estática oficial (exclusiva Dark Mode, sem órbitas/WebGL) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 overflow-hidden z-0"
-        >
-          {resolvedTheme === "dark" ? (
-            <>
-              <img
-                src="/images/horizon-dark-2x.webp"
-                alt=""
-                decoding="async"
-                className="absolute -top-6 -right-10 w-[min(64vw,980px)] h-[360px] object-cover object-[56%_42%] opacity-65"
-                style={{
-                  maskImage:
-                    "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
-                  WebkitMaskImage:
-                    "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
-                }}
-              />
-              <img
-                src="/images/horizon-dark-2x.webp"
-                alt=""
-                decoding="async"
-                className="absolute bottom-0 inset-x-0 w-full h-[155px] object-cover object-[50%_20%] opacity-55"
-                style={{
-                  maskImage:
-                    "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
-                  WebkitMaskImage:
-                    "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
-                }}
-              />
-            </>
-          ) : (
-            <div className="absolute -top-24 -right-16 w-[620px] h-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,65,170,0.06)_0%,rgba(168,121,226,0.025)_48%,transparent_74%)]" />
-          )}
-        </div>
-
-        <Topbar
+    <NavigationProgressProvider>
+      <div
+        data-devessent-shell="app"
+        data-theme={resolvedTheme}
+        style={
+          tenantBrand ? (tenantBrand.cssVariables as React.CSSProperties) : undefined
+        }
+        className="de-shell relative bg-[var(--de-bg)] text-[var(--de-text)] flex"
+      >
+        <Sidebar
           user={user}
           contextMode={contextMode}
           tenants={tenants}
           activeTenantId={activeTenantId}
           activeRole={activeRole}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
 
-        <div className="de-content relative z-10">
-          <main className="de-content-inner">{children}</main>
-        </div>
-      </div>
+        <div className="de-workspace relative">
+          <NavigationProgressBar />
+          {/* Atmosfera planetária estática oficial (exclusiva Dark Mode, sem órbitas/WebGL) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 overflow-hidden z-0"
+          >
+            {resolvedTheme === "dark" ? (
+              <>
+                <img
+                  src="/images/horizon-dark-2x.webp"
+                  alt=""
+                  decoding="async"
+                  className="absolute -top-6 -right-10 w-[min(64vw,980px)] h-[360px] object-cover object-[56%_42%] opacity-65"
+                  style={{
+                    maskImage:
+                      "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
+                    WebkitMaskImage:
+                      "radial-gradient(ellipse 88% 85% at 78% 18%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.48) 54%, transparent 82%)",
+                  }}
+                />
+                <img
+                  src="/images/horizon-dark-2x.webp"
+                  alt=""
+                  decoding="async"
+                  className="absolute bottom-0 inset-x-0 w-full h-[155px] object-cover object-[50%_20%] opacity-55"
+                  style={{
+                    maskImage:
+                      "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.42) 48%, transparent 100%)",
+                  }}
+                />
+              </>
+            ) : (
+              <div className="absolute -top-24 -right-16 w-[620px] h-[300px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,65,170,0.06)_0%,rgba(168,121,226,0.025)_48%,transparent_74%)]" />
+            )}
+          </div>
 
-      <MobileNavigation
-        open={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-        user={user}
-        contextMode={contextMode}
-        tenants={tenants}
-        activeTenantId={activeTenantId}
-        activeRole={activeRole}
-      />
-    </div>
+          <Topbar
+            user={user}
+            contextMode={contextMode}
+            tenants={tenants}
+            activeTenantId={activeTenantId}
+            activeRole={activeRole}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          />
+
+          <div className="de-content relative z-10">
+            <main id="main-content" className="de-content-inner">
+              <RouteTransitionStage>{children}</RouteTransitionStage>
+            </main>
+          </div>
+        </div>
+
+        <MobileNavigation
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          user={user}
+          contextMode={contextMode}
+          tenants={tenants}
+          activeTenantId={activeTenantId}
+          activeRole={activeRole}
+        />
+      </div>
+    </NavigationProgressProvider>
   );
 }

@@ -135,7 +135,19 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  text-align: start;
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  overflow-x: clip;
+  accent-color: var(--accent);
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -144,7 +156,8 @@ body {
   text-align: start;
   margin: 0;
   padding: 0;
-  overflow-x: clip;
+  min-height: 100dvh;
+  overflow-x: visible;
   accent-color: var(--accent);
 }
 
@@ -185,6 +198,8 @@ dialog::backdrop {
   overflow-x: auto;
   max-width: 100%;
   border-radius: 0.75rem;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
 .table-wrapper.table-embedded {

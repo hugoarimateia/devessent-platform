@@ -332,6 +332,11 @@
   border-radius: 13px;
   font-size: 14.5px;
   line-height: 1.25;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-devessent-shell="app"] .de-workspace {
@@ -346,12 +351,48 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   container: de-content / inline-size;
   scrollbar-width: thin;
   scrollbar-color: var(--de-border-strong) transparent;
+}
+
+@media (min-width: 1024px) {
+  [data-devessent-shell="app"] .de-content {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 1023px) {
+  [data-devessent-shell="app"].de-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  [data-devessent-shell="app"] .de-workspace {
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  [data-devessent-shell="app"] .de-topbar {
+    min-height: calc(64px + env(safe-area-inset-top));
+    height: auto;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  [data-devessent-shell="app"] .de-content {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    overscroll-behavior: auto;
+    scrollbar-gutter: auto;
+  }
+
+  [data-devessent-shell="app"] .de-content-inner {
+    padding: 20px 16px max(40px, env(safe-area-inset-bottom));
+  }
 }
 
 [data-devessent-shell="app"] .de-content-inner {
@@ -502,4 +543,139 @@
 :root[data-theme="dark"] [data-devessent-shell="app"] .table-wrapper tbody tr:hover,
 [data-devessent-shell="app"][data-theme="dark"] .table-wrapper tbody tr:hover {
   background-color: rgba(183, 139, 255, 0.06);
+}
+
+/* ============================================================================
+   SMOOTH NAVIGATION & MOBILE DRAWER (COMPOSITOR-ONLY, REDUCED-MOTION SAFE)
+   ============================================================================ */
+[data-devessent-shell="app"] .de-nav-progress-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+[data-devessent-shell="app"] .de-nav-progress-track[data-nav-progress="active"] {
+  opacity: 1;
+}
+
+[data-devessent-shell="app"] .de-nav-progress-bar {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--de-accent) 0%, var(--de-accent-soft) 65%, transparent 100%);
+  will-change: transform;
+}
+
+[data-devessent-shell="app"] .de-skeleton-block {
+  background: var(--de-surface-raised);
+  border: 1px solid var(--de-border);
+}
+
+@keyframes dePageEnter {
+  0% {
+    opacity: 0.74;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes deNavProgressSweep {
+  0% {
+    transform: scaleX(0.08);
+  }
+  55% {
+    transform: scaleX(0.68);
+  }
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes deSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-devessent-shell="app"] .de-page-enter {
+    animation: dePageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  [data-devessent-shell="app"] .de-nav-progress-track[data-nav-progress="active"] .de-nav-progress-bar {
+    animation: deNavProgressSweep 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  [data-devessent-shell="app"] .de-skeleton-block {
+    animation: deSkeletonPulse 1.4s ease-in-out infinite;
+  }
+
+  dialog.de-mobile-drawer {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease,
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+
+  dialog.de-mobile-drawer[open] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.de-mobile-drawer[open] {
+      transform: translate3d(-100%, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  dialog.de-mobile-drawer::backdrop {
+    background-color: rgba(9, 6, 18, 0.56);
+    transition:
+      opacity 200ms ease,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+    opacity: 0;
+  }
+
+  dialog.de-mobile-drawer[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.de-mobile-drawer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-devessent-shell="app"] .de-nav-item,
+  [data-devessent-shell="app"] .de-page-enter,
+  [data-devessent-shell="app"] .de-nav-progress-track,
+  [data-devessent-shell="app"] .de-nav-progress-bar,
+  [data-devessent-shell="app"] .de-skeleton-block,
+  dialog.de-mobile-drawer,
+  dialog.de-mobile-drawer::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

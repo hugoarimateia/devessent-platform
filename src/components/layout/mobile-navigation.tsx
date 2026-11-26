@@ -28,6 +28,10 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { logoutAction } from "@/app/actions/auth.actions";
+import {
+  shouldPrefetchRoute,
+  useNavigationProgress,
+} from "./navigation-transition";
 import type { SessionUser } from "@/core/auth/types/auth.types";
 import type { UserTenantSummary } from "@/core/tenants";
 
@@ -56,7 +60,7 @@ function MobileNavItemContent({
   return (
     <span
       data-nav-pending={pending ? "true" : undefined}
-      className={`de-nav-item relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14.5px] transition-colors ${
+      className={`de-nav-item relative flex items-center gap-3.5 min-h-[44px] px-3.5 py-2.5 rounded-[13px] text-[14.5px] ${
         isHighlighted
           ? "de-nav-active"
           : "text-[var(--de-text-secondary)] font-normal hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]"
@@ -84,6 +88,7 @@ export function MobileNavigation({
 }: MobileNavigationProps) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
+  const { pendingHref, startNavigation } = useNavigationProgress();
   const [isLoggingOut, startTransition] = React.useTransition();
 
   React.useEffect(() => {
@@ -95,6 +100,15 @@ export function MobileNavigation({
       dialog.close();
     }
   }, [open]);
+
+  React.useEffect(() => {
+    const dialog = dialogRef.current;
+    return () => {
+      if (dialog?.open) {
+        dialog.close();
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     if (open) {
@@ -176,18 +190,24 @@ export function MobileNavigation({
     label: string,
     Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>,
     isActive: boolean
-  ) => (
-    <Link
-      key={href}
-      href={href}
-      prefetch={false}
-      onClick={onClose}
-      aria-current={isActive ? "page" : undefined}
-      className="block rounded-[13px]"
-    >
-      <MobileNavItemContent label={label} Icon={Icon} isActive={isActive} />
-    </Link>
-  );
+  ) => {
+    const isOptimisticActive = pendingHref ? pendingHref === href : isActive;
+    return (
+      <Link
+        key={href}
+        href={href}
+        prefetch={shouldPrefetchRoute(href)}
+        onClick={() => {
+          startNavigation(href);
+          onClose();
+        }}
+        aria-current={isActive ? "page" : undefined}
+        className="block rounded-[13px]"
+      >
+        <MobileNavItemContent label={label} Icon={Icon} isActive={isOptimisticActive} />
+      </Link>
+    );
+  };
 
   return (
     <dialog
@@ -196,11 +216,11 @@ export function MobileNavigation({
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={onClose}
       onClick={handleBackdropClick}
-      className="overscroll-contain m-0 mr-auto h-[100dvh] max-h-[100dvh] w-[min(86vw,316px)] rounded-none rounded-r-2xl p-0 bg-[var(--de-sidebar)] text-[var(--de-text)] border-r border-[var(--de-border)] shadow-[var(--shadow-elevated)]"
+      className="de-mobile-drawer overscroll-contain m-0 mr-auto h-[100dvh] max-h-[100dvh] w-[min(86vw,316px)] rounded-none rounded-r-2xl p-0 bg-[var(--de-sidebar)] text-[var(--de-text)] border-r border-[var(--de-border)] shadow-[var(--shadow-elevated)]"
     >
       {open && (
         <div className="flex flex-col h-full">
-          <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--de-shell-divider)]">
+          <div className="min-h-[64px] pt-[env(safe-area-inset-top)] px-4 py-2 flex items-center justify-between border-b border-[var(--de-shell-divider)]">
             <div className="flex flex-col items-start gap-0.5">
               <BrandLogo size="md" />
               <span className="pl-[31px] text-[9.5px] font-medium uppercase tracking-[0.26em] text-[var(--de-text-muted)] leading-none">
@@ -213,9 +233,9 @@ export function MobileNavigation({
               autoFocus
               onClick={onClose}
               aria-label="Fechar menu de navegação"
-              className="p-2 rounded-xl text-[var(--de-text-muted)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-[var(--de-text-muted)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)] transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-[18px] h-[18px]" />
             </button>
           </div>
 
@@ -285,9 +305,12 @@ export function MobileNavigation({
                 {contextMode === "platform" ? (
                   <Link
                     href="/dashboard"
-                    prefetch={false}
-                    onClick={onClose}
-                    className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-text-secondary)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]"
+                    prefetch={shouldPrefetchRoute("/dashboard")}
+                    onClick={() => {
+                      startNavigation("/dashboard");
+                      onClose();
+                    }}
+                    className="flex items-center gap-3.5 min-h-[44px] px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-text-secondary)] hover:text-[var(--de-text)] hover:bg-[var(--de-surface-raised)]"
                   >
                     <Layers className="w-[21px] h-[21px] text-[var(--de-accent)]" strokeWidth={1.8} />
                     Área de Trabalho
@@ -295,9 +318,12 @@ export function MobileNavigation({
                 ) : (
                   <Link
                     href="/admin"
-                    prefetch={false}
-                    onClick={onClose}
-                    className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-accent)] hover:bg-[var(--de-surface-raised)]"
+                    prefetch={shouldPrefetchRoute("/admin")}
+                    onClick={() => {
+                      startNavigation("/admin");
+                      onClose();
+                    }}
+                    className="flex items-center gap-3.5 min-h-[44px] px-3.5 py-2.5 rounded-[13px] text-[14px] font-medium text-[var(--de-accent)] hover:bg-[var(--de-surface-raised)]"
                   >
                     <Shield className="w-[21px] h-[21px]" strokeWidth={1.8} />
                     Console Global
@@ -307,7 +333,7 @@ export function MobileNavigation({
             )}
           </div>
 
-          <div className="p-4 border-t border-[var(--de-shell-divider)] space-y-3 bg-[var(--de-surface)]">
+          <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[var(--de-shell-divider)] space-y-3 bg-[var(--de-surface)]">
             {activeTenant && contextMode !== "platform" && (
               <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-[13px] border border-[var(--de-border)] bg-[var(--de-surface-raised)]/75">
                 <CompanyAvatar name={activeTenant.name} size="xs" />
@@ -335,7 +361,7 @@ export function MobileNavigation({
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="w-full flex items-center justify-center gap-2 min-h-[40px] rounded-[12px] border border-[var(--de-border)] bg-[var(--de-surface-raised)] text-xs font-semibold text-[var(--de-negative)] hover:opacity-90 transition-opacity cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 min-h-[44px] rounded-[12px] border border-[var(--de-border)] bg-[var(--de-surface-raised)] text-xs font-semibold text-[var(--de-negative)] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>{isLoggingOut ? "Encerrando..." : "Encerrar Sessão"}</span>

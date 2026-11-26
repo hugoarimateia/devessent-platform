@@ -32,6 +32,7 @@ export function CategoryDistributionChart({
   retailActive,
 }: CategoryDistributionChartProps) {
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
+  const activeOnPointerDownRef = React.useRef<number | null>(null);
   const topItems = React.useMemo(() => items.slice(0, 8), [items]);
   const maxValue = React.useMemo(
     () => Math.max(1, ...topItems.map((i) => i.productCount)),
@@ -109,7 +110,7 @@ export function CategoryDistributionChart({
           </Link>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-end pt-4">
+        <div className="flex-1 flex flex-col justify-end pt-4 touch-pan-y">
           <div className="flex gap-4 items-stretch">
             {/* Eixo Y tabular */}
             <div className="flex flex-col justify-between text-[12px] text-[var(--de-text-muted)] de-tabular pb-8 pt-2 text-right min-w-[28px] shrink-0">
@@ -155,6 +156,17 @@ export function CategoryDistributionChart({
                         key={item.categoryId}
                         type="button"
                         data-chart-bar="true"
+                        onPointerDown={() => {
+                          activeOnPointerDownRef.current = hoveredIdx === idx ? idx : null;
+                        }}
+                        onClick={() => {
+                          if (activeOnPointerDownRef.current === idx) {
+                            setHoveredIdx(null);
+                          } else {
+                            setHoveredIdx(idx);
+                          }
+                          activeOnPointerDownRef.current = null;
+                        }}
                         onMouseEnter={() => setHoveredIdx(idx)}
                         onMouseLeave={() => setHoveredIdx(null)}
                         onFocus={() => setHoveredIdx(idx)}
@@ -268,6 +280,7 @@ export function CatalogStatusDonutChart({
   href,
 }: CatalogStatusDonutChartProps) {
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
+  const activeSliceOnPointerDownRef = React.useRef<number | null>(null);
   const total = slices.reduce((acc, s) => acc + s.count, 0);
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
@@ -307,7 +320,7 @@ export function CatalogStatusDonutChart({
           </p>
         </div>
       ) : (
-        <div className="de-donut-body flex-1 flex items-center w-full">
+        <div className="de-donut-body flex-1 flex items-center w-full touch-pan-y">
           <div className="de-donut-grid w-full">
             <div className="relative w-[176px] h-[176px] shrink-0 mx-auto">
               <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90 block">
@@ -340,6 +353,17 @@ export function CatalogStatusDonutChart({
                       strokeDasharray={`${dashLength} ${circumference}`}
                       strokeDashoffset={dashOffset}
                       strokeOpacity={isDimmed ? 0.35 : 1}
+                      onPointerDown={() => {
+                        activeSliceOnPointerDownRef.current = hoveredIdx === idx ? idx : null;
+                      }}
+                      onClick={() => {
+                        if (activeSliceOnPointerDownRef.current === idx) {
+                          setHoveredIdx(null);
+                        } else {
+                          setHoveredIdx(idx);
+                        }
+                        activeSliceOnPointerDownRef.current = null;
+                      }}
                       onMouseEnter={() => setHoveredIdx(idx)}
                       onMouseLeave={() => setHoveredIdx(null)}
                       className="transition-all duration-200 cursor-pointer"
@@ -368,6 +392,17 @@ export function CatalogStatusDonutChart({
                 return (
                   <li
                     key={slice.label}
+                    onPointerDown={() => {
+                      activeSliceOnPointerDownRef.current = hoveredIdx === idx ? idx : null;
+                    }}
+                    onClick={() => {
+                      if (activeSliceOnPointerDownRef.current === idx) {
+                        setHoveredIdx(null);
+                      } else {
+                        setHoveredIdx(idx);
+                      }
+                      activeSliceOnPointerDownRef.current = null;
+                    }}
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     className={`flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[10px] transition-colors ${

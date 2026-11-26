@@ -39,12 +39,13 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
     }
   }, [state, isPanelOpen, openPanel]);
 
-  // Move foco com segurança ao campo de e-mail ao concluir a revelação 3D (ou imediatamente em reduced-motion)
+  // Move foco com segurança ao campo de e-mail ao concluir a revelação 3D no desktop
+  // (no mobile evita abertura abrupta do teclado e bloqueio de rolagem automática)
   React.useEffect(() => {
     if (!isPanelOpen || focusTriggerNonce === 0) return;
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof window === "undefined") return;
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(
       () => {
         emailInputRef.current?.focus({ preventScroll: true });
@@ -105,7 +106,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
             disabled={isPending}
             placeholder="seu.email@empresa.com.br"
             className={[
-              "login-input w-full min-h-[50px] pl-11 pr-4 py-2.5 rounded-[13px] border text-[15px] sm:text-[14.5px] leading-normal",
+              "login-input w-full min-h-[50px] pl-11 pr-4 py-2.5 rounded-[13px] border text-[16px] sm:text-[14.5px] leading-normal",
               "bg-[#F4F0F9] dark:bg-[#1B142C]/85 text-[#140C24] dark:text-[#F7F2FF]",
               "placeholder:text-[#786D88]/80 dark:placeholder:text-[#B9AEC9]/50",
               "transition-[border-color,background-color,box-shadow] duration-200 ease-out",
@@ -152,7 +153,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
             disabled={isPending}
             placeholder="••••••••"
             className={[
-              "login-input w-full min-h-[50px] pl-11 pr-12 py-2.5 rounded-[13px] border text-[15px] sm:text-[14.5px] leading-normal",
+              "login-input w-full min-h-[50px] pl-11 pr-12 py-2.5 rounded-[13px] border text-[16px] sm:text-[14.5px] leading-normal",
               "bg-[#F4F0F9] dark:bg-[#1B142C]/85 text-[#140C24] dark:text-[#F7F2FF]",
               "placeholder:text-[#786D88]/80 dark:placeholder:text-[#B9AEC9]/50",
               "transition-[border-color,background-color,box-shadow] duration-200 ease-out",
@@ -173,7 +174,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
             disabled={isPending}
             aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
             title={showPassword ? "Ocultar senha" : "Exibir senha"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#786D88] hover:text-[#140C24] dark:text-[#B9AEC9]/65 dark:hover:text-white transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#713AC7] dark:focus-visible:ring-[#B788FF] disabled:opacity-45"
+            className="absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-lg text-[#786D88] hover:text-[#140C24] dark:text-[#B9AEC9]/65 dark:hover:text-white transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#713AC7] dark:focus-visible:ring-[#B788FF] disabled:opacity-45"
           >
             {showPassword ? (
               <EyeOff className="w-[17px] h-[17px]" aria-hidden="true" />
