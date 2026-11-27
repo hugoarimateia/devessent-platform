@@ -1,93 +1,92 @@
 # DevEssent Platform
 
 > **Infraestrutura SaaS Multiempresa da DevEssent**  
-> *Engenharia compartilhada, módulos comerciais independentes, identidade personalizada por cliente.*
+> **Baseline Técnica Consolidada:** `v1.0.0-rc.1` em preparação · Branch `chore/v1-technical-consolidation` (`e734b5d+`)  
+> **Ambiente Online de Staging:** `https://devessent-platform-staging.devessent.workers.dev`
 
 ---
 
-## 1. Visão Geral
+## 1. O que é a DevEssent Platform
 
-A **DevEssent Platform** é a plataforma própria da software house **DevEssent** para administração multiempresa, governança de sites de clientes e operações comerciais (**DevEssent Retail** — catálogo, vitrines públicas Editorial e Experimental, carrinho persistente, pedidos transacionais com controle de estoque e camada financeira em modo Sandbox).
+A **DevEssent Platform** é a plataforma SaaS multiempresa proprietária da software house **DevEssent** para gestão de empresas clientes, governança técnica de vitrines e operações comerciais integradas:
 
----
-
-## 2. Princípios Arquiteturais
-
-- **Monólito Modular Pragmático:** `src/core/` isolado de módulos comerciais (`src/modules/retail/`).
-- **Segurança Multiempresa em Camadas:** PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY` em todas as tabelas), RBAC (`platform_admin`, `owner`, `manager`, `staff`) e RPCs `SECURITY DEFINER` com proteção explícita contra spoofing.
-- **Governança Comercial:** Clientes operam seus produtos, estoque e pedidos no painel; customizações estruturais de template/design e conexões de pagamento permanecem sob governança técnica da equipe DevEssent.
-- **Negação por Padrão (Fail-Closed):** Sem fallback silencioso entre ambientes; pagamentos bloqueados estritamente em modo `sandbox` no banco de dados.
+- **Núcleo SaaS (`src/core/`):** Autenticação Supabase SSR, multiempresa com isolamento em camadas (App + PostgreSQL RLS), RBAC (`platform_admin`, `owner`, `manager`, `staff`), convites, configurações, rate limits e auditoria operacional sanitizada.
+- **DevEssent Retail (`src/modules/retail/`):** Catálogo comercial, produtos com atributos/variantes, imagens, categorias, controle de estoque, vitrines públicas (templates `editorial` e `experimental`), sacola persistente, pedidos transacionais, frete e recebimentos em modo Sandbox.
+- **DevEssent Billing SaaS (`src/modules/billing/`):** Planos, assinaturas recorrentes com Mercado Pago Sandbox, portal `Minha Assinatura`, contratos de implantação 50/50 e console administrativo comercial.
+- **Experiência & PWA:** Design System unificado Dark & Light (Sora/Inter), Mobile Experience responsiva, Smooth Navigation com App Shell persistente, Manifesto/Ícones/Service Worker (`2026-11-26-v1`) estritamente online-first e input monetário pt-BR exato em centavos inteiros (`CurrencyInput`).
 
 ---
 
-## 3. Stack Tecnológica
+## 2. Regras Obrigatórias para Qualquer Desenvolvimento Futuro
 
-- **Framework:** Next.js 15 (App Router, Server Components & Server Actions)
-- **Linguagem:** TypeScript (`strict`)
-- **Banco Oficial:** PostgreSQL 17 (Supabase Cloud — RLS, Auth e Storage `retail-media`)
-- **Ambiente Secundário Local:** MariaDB / XAMPP (`xampp-test`, sem Docker)
-- **Estilização:** Tailwind CSS + Design System DevEssent (modos claro e escuro)
-- **Validação:** Zod
-- **Gerenciador de Pacotes:** `pnpm`
-- **Testes:** Vitest (unitários, integração real PostgreSQL e segurança) e Playwright (E2E)
-
----
-
-## 4. Ambientes Disponíveis
-
-| Ambiente | Banco | Arquivo Local (Gitignored) | Comando |
-| --- | --- | --- | --- |
-| **Supabase Cloud Staging (Preferencial)** | PostgreSQL Cloud (`auebnppzxcvtaaqqlbts`) | `.env.staging.local` | `pnpm dev:staging` |
-| **XAMPP Local (Secundário, offline)** | MariaDB local (`127.0.0.1:3306`) | `.env.local` | `pnpm dev:xampp` |
-| **Futura Produção** | Projeto Supabase dedicado (futuro) | Secrets da hospedagem | Em fase futura |
+> [!CAUTION]
+> **Preservação Obrigatória da Baseline:**
+> 1. **Não** redesenhar a identidade visual aprovada (Astro minimalista sem órbitas 3D, horizonte planetário, tipografia Sora & Inter — jamais retornar à Gilroy, Dashboard `1672×941`, Sidebar/Topbar e modos Dark/Light).
+> 2. **Não** modificar `src/app/layout.tsx`, `public/images/*`, `public/icons/*`, `public/sw.js` nem quebrar o isolamento offline-first/online-first do PWA sem justificativa aprovada.
+> 3. **Não** substituir `CurrencyInput` (`src/components/ui/currency-input.tsx`) nem `brl-currency.ts` por inputs `type="number"` com `.toFixed(2)` / `.replace(/\./g, "")`.
+> 4. **Não** enfraquecer RLS, RBAC, validações fail-closed de Sandbox ou vazar segredos em logs, código ou Git.
+> 5. Trabalhar sempre em branches isoladas (`feat/...`, `fix/...`) partindo da baseline consolidada, sem `git push --force`, sem deploy automático não autorizado e sem antecipar fases futuras do roadmap fora do escopo solicitado.
 
 ---
 
-## 5. Início Rápido (Supabase Cloud Staging — Sem Docker)
+## 3. Stack Verificada (`package.json`)
 
-```bash
-# 1. Instalar dependências
-pnpm install
+- **Framework:** Next.js `15.2.1` (App Router, Server Components, Server Actions) + React `19.0.0`
+- **Linguagem:** TypeScript `5.8.2` (`strict`)
+- **Edge / Workers:** OpenNext / `vinext` `1.4.6` + `wrangler` `4.165.0` (Cloudflare Workers)
+- **Banco / Auth / Storage:** PostgreSQL `17` (Supabase Cloud `auebnppzxcvtaaqqlbts` — `@supabase/supabase-js` `2.49.1`, `@supabase/ssr` `0.5.2`)
+- **Secundário Offline:** MariaDB / XAMPP (`mysql2` `3.24.6`, isolado exclusivamente de Workers)
+- **Estilização & Ícones:** Tailwind CSS `3.4.17` + `lucide-react` `0.477.0`
+- **Validação & Testes:** Zod `3.24.2`, Vitest `3.0.8`, Playwright `1.65.0`
 
-# 2. Garantir .env.staging.local configurado (veja .env.example e docs/DEVESSENT_STAGING_SETUP.md)
+---
 
-# 3. Provisionar ou verificar dados demonstrativos permanentes (idempotente)
-pnpm staging:seed
-pnpm staging:seed:status
+## 4. Comandos Essenciais (PowerShell / Terminal)
 
-# 4. Iniciar a plataforma conectada ao Supabase Cloud Staging
+```powershell
+# Desenvolvimento contra Supabase Cloud Staging
 pnpm dev:staging
-```
 
-Acesse `http://localhost:3000`. As credenciais das contas demonstrativas ficam armazenadas exclusivamente no arquivo local ignorado pelo Git `local-test/staging/.credentials.staging.local.json`.
+# Desenvolvimento offline secundário (XAMPP/MariaDB)
+pnpm dev:xampp
 
----
-
-## 6. Verificações e Testes
-
-```bash
-# Arquitetura, ambiente, tipagem e lint
+# Verificações técnicas obrigatórias
 pnpm check:project
-pnpm check:env
 pnpm typecheck
-pnpm lint
+pnpm exec eslint src/
+pnpm exec vitest run tests/unit/
 
-# Testes unitários offline
-pnpm vitest run tests/unit/
-
-# Build otimizado
-pnpm build
+# Build Next.js Staging & Bundle Cloudflare Workers Staging
+pnpm build:staging
+$env:NEXT_PUBLIC_APP_URL="https://devessent-platform-staging.devessent.workers.dev"
+pnpm cf:build:staging
 ```
+
+Para o procedimento completo passo a passo de **deploy manual em Staging** e **rollback de emergência**, consulte [docs/operations/DEPLOYMENT_AND_ROLLBACK.md](./docs/operations/DEPLOYMENT_AND_ROLLBACK.md).
 
 ---
 
-## 7. Documentação Técnica e Operacional
+## 5. Central de Documentação
 
-- **[Guia Operacional de Staging (Supabase Cloud)](./docs/DEVESSENT_STAGING_SETUP.md)**
-- **[Fluxo Git, GitHub e CI](./docs/DEVESSENT_GITHUB_WORKFLOW.md)**
-- [Arquitetura Geral](./docs/architecture.md)
-- [Modelagem do Banco de Dados](./docs/database.md)
-- [Arquitetura de Segurança e RBAC](./docs/security.md)
-- [Guia de Desenvolvimento](./docs/development.md)
-- [Estratégia de Testes](./docs/testing.md)
-- [Procedimentos de Implantação](./docs/deployment.md)
+### Consolidação V1.0, Inventário & Roadmap
+- **[CHANGELOG.md](./CHANGELOG.md)** — Histórico verificado de entregas, versionamento semântico (`v1.0.0-rc.1`) e correlação Git / Cloudflare / SW.
+- **[TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)** — Débitos técnicos classificados (inclui diagnóstico do bloqueio de teste em `billing-supabase-security.test.ts`).
+- **[Inventário Funcional Completo](./docs/roadmap/FUNCTIONAL_INVENTORY.md)** — Mapa completo por módulo, rota, tabela, papel e estado objetivo.
+- **[Roadmap Oficial & Diagnóstico Payment Hub](./docs/roadmap/PRODUCT_ROADMAP.md)** — Fases 0 a 8 e auditoria preparatória da próxima fase.
+
+### Arquitetura & Segurança (ADRs e Especificações)
+- **[Arquitetura Geral](./docs/architecture.md)** e decisões **[ADR 001](./docs/decisions/001-modular-monolith.md)**, **[ADR 002](./docs/decisions/002-data-isolation-sandbox.md)**, **[ADR 003](./docs/decisions/003-multi-tenant-security-rls.md)**
+- **[Modelagem de Banco](./docs/database.md)**, **[Segurança & RBAC](./docs/security.md)** e **[Design System](./docs/design-system.md)**
+- **[Guia de Integração de Verticais](./docs/vertical-integration-guide.md)** e **[src/modules/README.md](./src/modules/README.md)**
+- **[Billing SaaS](./docs/DEVESSENT_SAAS_BILLING.md)** e **[Mercado Pago Sandbox](./docs/DEVESSENT_PHASE_6E2C_MERCADO_PAGO_SANDBOX.md)**
+
+### Operações, Staging, Deploy & Homologação
+- **[Deploy Manual, Ambientes, Backup & Rollback](./docs/operations/DEPLOYMENT_AND_ROLLBACK.md)**
+- **[Checklist de Homologação Física (PWA / Mobile)](./docs/operations/PWA_PHYSICAL_HOMOLOGATION_CHECKLIST.md)**
+- **[Setup de Staging (Supabase Cloud)](./docs/DEVESSENT_STAGING_SETUP.md)**, **[Fluxo GitHub/CI](./docs/DEVESSENT_GITHUB_WORKFLOW.md)**, **[Testes](./docs/testing.md)** e **[Desenvolvimento](./docs/development.md)**
+
+---
+
+## 6. Próxima Etapa do Roadmap
+
+Após aprovação das autorizações pendentes da Fase 1 (regularização do usuário de testes para `billing-supabase-security.test.ts`, backup remoto no GitHub privado, homologação física do PWA e criação da tag `v1.0.0-rc.1`), o próximo ciclo de engenharia será a **Fase 2 — DevEssent Payment Hub** ([ver diagnóstico preparatório](./docs/roadmap/PRODUCT_ROADMAP.md#2-auditoria-preparat%C3%B3ria-para-o-devessent-payment-hub-fase-2)).

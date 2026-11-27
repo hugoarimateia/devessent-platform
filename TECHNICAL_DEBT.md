@@ -1,0 +1,42 @@
+# Inventário de Débitos Técnicos — DevEssent Platform
+
+> **Referência:** Baseline `chore/v1-technical-consolidation` (`e734b5d+`)  
+> **Política:** Diferenciação estrita entre bloqueios/bugs reais, segurança de dependências, melhorias operacionais e funcionalidades planejadas para fases futuras.
+
+---
+
+## 1. Crítico
+
+| ID | Classificação | Problema | Evidência | Módulo / Arquivo | Impacto | Risco | Dependências | Solução Proposta | Fase Recomendada |
+|---|---|---|---|---|---|---|---|---|---|
+| **TD-01** | Bloqueio de Teste | `tests/integration/billing-supabase-security.test.ts` falha no `beforeAll` com `Falha login platform_admin: Invalid login credentials` (2 testes pulados). O mesmo usuário falha em `run-dashboard-approved-qa.mjs:377`. | Consulta ao Staging Auth/DB confirmou que o único UUID em `platform_admins` (`0e638015-ecc4-40ba-b8a5-d97a8a0e6fe2`) agora pertence ao e-mail pessoal `hugoarimateia@outlook.com`; `admin.staging@devessent-demo.com` não existe no Auth. | `tests/integration/billing-supabase-security.test.ts`, `local-test/staging/.credentials.staging.local.json`, Supabase Auth Staging | Impede validação automatizada contínua da suíte RLS/RBAC do Billing SaaS. | Médio (suíte de segurança desatualizada em Staging). | Autorização explícita do proprietário para criar usuário de testes dedicado no Staging. | Criar conta de teste dedicada (`qa.admin@devessent-demo.com`) separada da conta pessoal do proprietário, inseri-la em `profiles` + `platform_admins` no Staging e atualizar o vault local gitignored. | **Fase 1 (Imediato pós-autorização)** |
+
+---
+
+## 2. Alto
+
+| ID | Classificação | Problema | Evidência | Módulo / Arquivo | Impacto | Risco | Dependências | Solução Proposta | Fase Recomendada |
+|---|---|---|---|---|---|---|---|---|---|
+| **TD-02** | Segurança / Dependência | `zod@3.24.2` possui advisory **High** (`GHSA-mrhx-c7xc-m3w5`: exaustão de memória ao validar coleções restritas muito grandes). Correção oficial exige `zod >= 4.6.6` (major breaking). | `pnpm audit --json` | `package.json`, schemas Zod em `src/core/` e `src/modules/` | Em rotas públicas que aceitam arrays/objetos sem limites superiores rígidos, payloads maliciosos podem consumir memória extra. | Médio/Alto para produção futura; mitigado hoje por limites `.max()` já aplicados nos schemas principais. | Planejamento isolado de migração `zod` v3 -> v4 + regressão total. | Avaliar migração controlada para `zod@4.x` (ou adicionar limites `.max()` em qualquer schema de array público que não os possua) antes da Fase 6. | **Fase 6 (Production Readiness)** |
+| **TD-03** | Infraestrutura / Backup | O projeto Supabase Staging (`auebnppzxcvtaaqqlbts`) opera no **Plano Free**, sem confirmação de backups automáticos diários/PITR gerenciados. | `docs/DEVESSENT_STAGING_SETUP.md` e plano atual do Staging | Infraestrutura Supabase Cloud Staging | Em caso de falha acidental no Staging, apenas a estrutura (`supabase/migrations/`) é recuperável via Git; dados demonstrativos dependeriam de `pnpm staging:seed`. | Baixo/Médio em Staging; **Crítico se repetido em Produção**. | Decisão de provisionamento de ambiente dedicado de Produção. | Manter Staging apenas com dados de homologação e contratar plano Pro + backups diários + PITR para o projeto Supabase de Produção dedicado na Fase 6. | **Fase 6 (Production Readiness)** |
+
+---
+
+## 3. Médio
+
+| ID | Classificação | Problema | Evidência | Módulo / Arquivo | Impacto | Risco | Dependências | Solução Proposta | Fase Recomendada |
+|---|---|---|---|---|---|---|---|---|---|
+| **TD-04** | Segurança / Build-time | `postcss` (via `next` / `vinext`) reporta 2 advisories **High** (`GHSA-6g55-p6wh-862q`, `GHSA-r28c-9q8g-f849`) e 2 **Moderate** (`GHSA-qx2v-qp2m-jg93`, `GHSA-fxqj-rqcc-2cmp`) por dependência transitiva. | `pnpm audit --json` | `package.json` (`next@^15.2.1`, `vinext@1.4.6`) | Afeta processamento CSS de build; não processa CSS arbitrário enviado por usuários finais em runtime. | Baixo em runtime; médio na higiene de cadeia de suprimentos. | Upgrades coordenados de `next` / `vinext`. | Atualizar `next`/`vinext` em ciclo planejado antes da Produção com regressão completa Cloudflare/Workers. | **Fase 6 (Production Readiness)** |
+| **TD-05** | Operação / Rastreabilidade | Deploys via `pnpm cf:deploy:staging` executam `wrangler deploy` sem passar `--message` com branch e SHA do commit Git, gerando deployments com `Message: -`. | Saída de `wrangler deployments list --name devessent-platform-staging` | `scripts/cf-staging.ts` | Dificulta identificar imediatamente no painel Cloudflare qual commit gerou cada `Version ID` antigo. | Baixo (não afeta funcionamento, apenas auditoria visual de versões). | Pequena melhoria isolada em `scripts/cf-staging.ts` em etapa futura. | Injetar `--message "deploy:<branch>@<short-sha>"` no comando `wrangler deploy` dentro de `scripts/cf-staging.ts`. | **Fase 5 / Operação** |
+| **TD-06** | Homologação Física | Validação em aparelhos físicos Android (Chrome PWA) e iOS (Safari + Tela de Início) do PWA, Smooth Navigation e `CurrencyInput` está pendente pelo proprietário. | Testes anteriores foram executados via Playwright (Chromium Touch + WebKit emulados). | `docs/operations/PWA_PHYSICAL_HOMOLOGATION_CHECKLIST.md` | Comportamentos específicos de teclado virtual nativo e instalação iOS/Android reais ainda aguardam confirmação presencial. | Baixo/Médio antes de abertura a clientes piloto. | Execução manual do checklist pelo proprietário. | Executar o checklist `PWA_PHYSICAL_HOMOLOGATION_CHECKLIST.md` contra `devessent-platform-staging.devessent.workers.dev`. | **Fase 1 (Homologação Pós-Consolid.)** |
+| **TD-07** | UI Responsiva (Menor) | Em largura extrema `360px` mobile na lista de produtos (`/dashboard/retail/produtos`), títulos longos em célula flex dentro do card empilhado encostam próximo à borda direita antes do corte (`overflow-hidden`), embora com `overflowX = 0`. | Inspeção visual em `retail-produtos-360x800-dark.png` | `src/modules/retail/components/retail-product-table.tsx` | Estético menor em telas muito estreitas (360px). | Baixo. | Ajuste simples `min-w-0 flex-1` no container de título do produto. | Aplicar `min-w-0` em ciclo futuro de manutenção visual. | **Fase 5 (Commercial Readiness)** |
+
+---
+
+## 4. Baixo (Dev-only & Melhorias Opcionais)
+
+| ID | Classificação | Problema | Evidência | Módulo / Arquivo | Impacto | Risco | Dependências | Solução Proposta | Fase Recomendada |
+|---|---|---|---|---|---|---|---|---|---|
+| **TD-08** | Segurança / Dev-only | `tinypool` (2 Critical), `vitest` / `@vitest/mocker` (2 Moderate), `glob` (1 Moderate), `minimatch` (1 Moderate) e `fflate` (1 Moderate) reportados pelo `pnpm audit`. | `pnpm audit --json` (`isDev: true`) | `devDependencies` (`vitest`, `wrangler`, `eslint-config-next`, `vinext`) | Ferramentas exclusivas de desenvolvimento, testes locais e build; **não** rodam no runtime servido aos usuários no Cloudflare Workers. | Baixo enquanto executados em ambiente confiável. | Atualizações compatíveis de `vitest`, `eslint-config-next` e `vinext`. | Planejar bump de `devDependencies` no próximo ciclo de manutenção de tooling. | **Fase 5 / 6** |
+| **TD-09** | Limitação Conhecida (Repositório) | `gh` CLI ausente no host local impediu consultar programaticamente a visibilidade (`private`/`public`) de `hugoarimateia/devessent-platform` no GitHub, e existem branches históricas acumuladas (`feat/design-*`, `feat/dashboard-*`, etc.) após consolidação linear. | Auditoria Git/CLI desta fase | `.git`, GitHub remoto | Exige conferência manual da visibilidade antes do push e limpeza opcional futura das branches já ancestralizadas. | Baixo. | Conferência manual do proprietário no GitHub Web. | Confirmar privacidade do repositório no GitHub, fazer push da `chore/v1-technical-consolidation` após aprovação e arquivar branches obsoletas. | **Fase 1 (Pós-autorização)** |
+| **TD-10** | Escopo Futuro (Planejado) | Funcionalidades de **DevEssent Payment Hub** (Asaas/Efí/Stripe/OAuth lojistas/Pix transparente), **Identity Engine** (extração de identidade e versionamento por tenant) e **DevEssent Studio** (exportação de kits e preview técnico avançado) ainda não existem. | Auditoria de código-fonte e roadmap aprovado | Módulos futuros | Limitação esperada conforme sequência de fases aprovada. | N/A | Conclusão desta Fase 1 e aprovação de cada especificação. | Executar sequencialmente nas Fases 2, 3 e 4 conforme `docs/roadmap/PRODUCT_ROADMAP.md`. | **Fases 2, 3 e 4** |
