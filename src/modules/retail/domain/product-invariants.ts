@@ -1,4 +1,8 @@
 import { ValidationError } from "@/core/errors/app-error";
+import {
+  numberReaisToCents,
+  parseBrlCurrencyInput,
+} from "@/lib/currency/brl-currency";
 
 
 export interface PublicationCheckResult {
@@ -19,22 +23,21 @@ export class ProductInvariants {
   }
 
   /**
-   * Converte valor monetário (número decimal ou string) em centavos inteiros (ex.: 159.9 -> 15990)
+   * Converte valor monetário (número decimal ou string) em centavos inteiros (ex.: 159.9 -> 15990).
+   * Delegado para parser inteiro determinístico para evitar perda de ponto flutuante e acumulação de zeros.
    */
   public static parseToCents(value: number | string): number {
     if (typeof value === "number") {
-      if (isNaN(value) || value < 0) return 0;
-      return Math.round(value * 100);
+      const res = numberReaisToCents(value, { allowZero: true });
+      return res.ok && res.cents !== null ? res.cents : 0;
     }
 
     if (typeof value === "string") {
-      const cleaned = value
-        .replace(/[^\d.,]/g, "")
-        .replace(/\./g, "")
-        .replace(",", ".");
-      const parsed = parseFloat(cleaned);
-      if (isNaN(parsed) || parsed < 0) return 0;
-      return Math.round(parsed * 100);
+      const res = parseBrlCurrencyInput(value, {
+        allowEmpty: true,
+        allowZero: true,
+      });
+      return res.ok && res.cents !== null ? res.cents : 0;
     }
 
     return 0;

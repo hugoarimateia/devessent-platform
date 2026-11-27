@@ -33,6 +33,10 @@ import {
   setPrimaryImageAction,
 } from "../actions/retail-image.actions";
 import { Button } from "@/components/ui/button";
+import {
+  CurrencyInput,
+  type CurrencyInputChange,
+} from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -82,8 +86,11 @@ export function RetailProductForm({
   const [newOptionName, setNewOptionName] = React.useState("");
   const [newOptionValue, setNewOptionValue] = React.useState("");
 
+  const variantSeqRef = React.useRef(initialProduct?.variants.length || 1);
+
   const [variants, setVariants] = React.useState<
     Array<{
+      _localKey: string;
       id?: string;
       sku: string;
       name: string;
@@ -94,7 +101,8 @@ export function RetailProductForm({
       optionsSummary: Record<string, string>;
     }>
   >(
-    initialProduct?.variants.map((v) => ({
+    initialProduct?.variants.map((v, idx) => ({
+      _localKey: v.id || `var-init-${idx}`,
       id: v.id,
       sku: v.sku,
       name: v.name,
@@ -105,6 +113,7 @@ export function RetailProductForm({
       optionsSummary: v.optionsSummary,
     })) || [
       {
+        _localKey: "var-default-0",
         sku: "PROD-001",
         name: "Padrão",
         priceCents: 9900,
@@ -115,6 +124,10 @@ export function RetailProductForm({
       },
     ]
   );
+
+  const [variantPriceErrors, setVariantPriceErrors] = React.useState<
+    Record<string, { price?: string; compareAt?: string }>
+  >({});
 
   // 5. Estado de UI / Feedback
   const [loading, setLoading] = React.useState(false);
@@ -163,16 +176,18 @@ export function RetailProductForm({
           .toUpperCase()
           .replace(/[^A-Z0-9-]/g, "");
         return {
+          _localKey: `var-combo-${++variantSeqRef.current}`,
           sku: `${baseSku}-${skuSuffix || idx + 1}`,
           name: comboName,
-          priceCents: variants[0]?.priceCents || 9900,
-          compareAtPriceCents: variants[0]?.compareAtPriceCents || null,
+          priceCents: variants[0]?.priceCents ?? 9900,
+          compareAtPriceCents: variants[0]?.compareAtPriceCents ?? null,
           stockQuantity: 10,
           isAvailable: true,
           optionsSummary: combo,
         };
       });
       setVariants(nextVariants);
+      setVariantPriceErrors({});
     }
   };
 
@@ -198,6 +213,39 @@ export function RetailProductForm({
     });
   };
 
+  // Atualizar campo monetário da variante com preservação do texto digitado e validação explícita
+  const handleVariantCurrencyChange = (
+    localKey: string,
+    index: number,
+    field: "priceCents" | "compareAtPriceCents",
+    result: CurrencyInputChange
+  ) => {
+    const errorKey = field === "priceCents" ? "price" : "compareAt";
+    setVariantPriceErrors((prev) => {
+      const current = prev[localKey] || {};
+      const nextEntry = { ...current, [errorKey]: result.error || undefined };
+      if (!nextEntry.price && !nextEntry.compareAt) {
+        const copy = { ...prev };
+        delete copy[localKey];
+        return copy;
+      }
+      return { ...prev, [localKey]: nextEntry };
+    });
+
+    if (result.error === null) {
+      const resolvedValue = field === "priceCents" ? (result.cents ?? 0) : result.cents;
+      setVariants((prev) => {
+        const next = [...prev];
+        if (!next[index]) return prev;
+        next[index] = {
+          ...next[index],
+          [field]: resolvedValue,
+        };
+        return next;
+      });
+    }
+  };
+
   // Checklist de Publicação
   const publicationCheck = React.useMemo(() => {
     return ProductInvariants.checkPublicationReadiness({
@@ -214,6 +262,31 @@ export function RetailProductForm({
     setSuccess(null);
     setLoading(true);
 
+    const hasInlineCurrencyError = variants.some((v) => {
+      const errs = variantPriceErrors[v._localKey];
+      return Boolean(errs?.price || errs?.compareAt);
+    });
+
+    if (hasInlineCurrencyError) {
+      setError("Corrija os campos de preço inválidos na tabela de variações antes de salvar.");
+      setLoading(false);
+      return;
+    }
+
+    for (const v of variants) {
+      if (
+        v.compareAtPriceCents !== null &&
+        v.compareAtPriceCents !== undefined &&
+        v.compareAtPriceCents < v.priceCents
+      ) {
+        setError(
+          `Na variação "${v.name || v.sku}", o preço comparativo não pode ser menor que o preço de venda.`
+        );
+        setLoading(false);
+        return;
+      }
+    }
+
     if (status === "published" && !publicationCheck.canPublish) {
       setError(
         `Não é possível publicar: ${publicationCheck.reasons.join(" ")}`
@@ -221,6 +294,11 @@ export function RetailProductForm({
       setLoading(false);
       return;
     }
+
+    const sanitizedVariants = variants.map(({ _localKey: _ignoredKey, ...rest }, idx) => ({
+      ...rest,
+      sortOrder: idx,
+    }));
 
     try {
       if (isEdit && initialProduct) {
@@ -232,7 +310,7 @@ export function RetailProductForm({
           status,
           categoryIds: selectedCategoryIds,
           options: options.map((o, idx) => ({ name: o.name, values: o.values, position: idx })),
-          variants: variants.map((v, idx) => ({ ...v, sortOrder: idx })),
+          variants: sanitizedVariants,
         });
 
         if (!res.success) {
@@ -249,7 +327,7 @@ export function RetailProductForm({
           status,
           categoryIds: selectedCategoryIds,
           options: options.map((o, idx) => ({ name: o.name, values: o.values, position: idx })),
-          variants: variants.map((v, idx) => ({ ...v, sortOrder: idx })),
+          variants: sanitizedVariants,
         });
 
         if (!res.success) {
@@ -655,92 +733,127 @@ export function RetailProductForm({
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
-              {variants.map((v, idx) => (
-                <tr key={idx} className="hover:bg-surface-muted/30">
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="text"
-                      required
-                      aria-label={`SKU da variação ${idx + 1}`}
-                      value={v.sku}
-                      onChange={(e) => handleVariantChange(idx, "sku", e.target.value.toUpperCase())}
-                      className="w-28 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs uppercase text-foreground focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                  </td>
+              {variants.map((v, idx) => {
+                const vErrors = variantPriceErrors[v._localKey];
+                return (
+                  <tr key={v._localKey} className="hover:bg-surface-muted/30 align-top">
+                    <td className="py-2.5 px-3">
+                      <input
+                        type="text"
+                        required
+                        aria-label={`SKU da variação ${idx + 1}`}
+                        value={v.sku}
+                        onChange={(e) => handleVariantChange(idx, "sku", e.target.value.toUpperCase())}
+                        className="w-28 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs uppercase text-foreground focus:outline-none focus:ring-2 focus:ring-accent/35"
+                      />
+                    </td>
 
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="text"
-                      required
-                      aria-label={`Nome da variação ${idx + 1}`}
-                      value={v.name}
-                      onChange={(e) => handleVariantChange(idx, "name", e.target.value)}
-                      className="w-36 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                  </td>
+                    <td className="py-2.5 px-3">
+                      <input
+                        type="text"
+                        required
+                        aria-label={`Nome da variação ${idx + 1}`}
+                        value={v.name}
+                        onChange={(e) => handleVariantChange(idx, "name", e.target.value)}
+                        className="w-36 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/35"
+                      />
+                    </td>
 
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      aria-label={`Preço de venda da variação ${idx + 1}`}
-                      value={(v.priceCents / 100).toFixed(2)}
-                      onChange={(e) =>
-                        handleVariantChange(
-                          idx,
-                          "priceCents",
-                          ProductInvariants.parseToCents(e.target.value)
-                        )
-                      }
-                      className="w-24 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                  </td>
+                    <td className="py-2.5 px-3">
+                      <div className="space-y-1">
+                        <CurrencyInput
+                          valueCents={v.priceCents}
+                          allowEmpty={false}
+                          allowZero={true}
+                          required
+                          aria-label={`Preço de venda da variação ${idx + 1}`}
+                          aria-invalid={Boolean(vErrors?.price)}
+                          aria-describedby={vErrors?.price ? `${v._localKey}-price-error` : undefined}
+                          onValueChange={(res) =>
+                            handleVariantCurrencyChange(v._localKey, idx, "priceCents", res)
+                          }
+                          placeholder="0,00"
+                          className={`w-28 px-2.5 py-1.5 rounded-lg bg-surface border font-mono text-base sm:text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 ${
+                            vErrors?.price
+                              ? "border-red-500/70 focus:ring-red-500/35"
+                              : "border-surface-border focus:ring-accent/35"
+                          }`}
+                        />
+                        {vErrors?.price && (
+                          <p
+                            id={`${v._localKey}-price-error`}
+                            role="alert"
+                            className="text-[11px] leading-tight text-red-600 dark:text-red-400 max-w-[14rem]"
+                          >
+                            {vErrors.price}
+                          </p>
+                        )}
+                      </div>
+                    </td>
 
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      aria-label={`Preço comparativo da variação ${idx + 1}`}
-                      value={v.compareAtPriceCents ? (v.compareAtPriceCents / 100).toFixed(2) : ""}
-                      onChange={(e) =>
-                        handleVariantChange(
-                          idx,
-                          "compareAtPriceCents",
-                          e.target.value ? ProductInvariants.parseToCents(e.target.value) : null
-                        )
-                      }
-                      placeholder="—"
-                      className="w-24 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                  </td>
+                    <td className="py-2.5 px-3">
+                      <div className="space-y-1">
+                        <CurrencyInput
+                          valueCents={v.compareAtPriceCents}
+                          allowEmpty={true}
+                          allowZero={true}
+                          aria-label={`Preço comparativo da variação ${idx + 1}`}
+                          aria-invalid={Boolean(vErrors?.compareAt)}
+                          aria-describedby={
+                            vErrors?.compareAt ? `${v._localKey}-compare-error` : undefined
+                          }
+                          onValueChange={(res) =>
+                            handleVariantCurrencyChange(
+                              v._localKey,
+                              idx,
+                              "compareAtPriceCents",
+                              res
+                            )
+                          }
+                          placeholder="—"
+                          className={`w-28 px-2.5 py-1.5 rounded-lg bg-surface border font-mono text-base sm:text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 ${
+                            vErrors?.compareAt
+                              ? "border-red-500/70 focus:ring-red-500/35"
+                              : "border-surface-border focus:ring-accent/35"
+                          }`}
+                        />
+                        {vErrors?.compareAt && (
+                          <p
+                            id={`${v._localKey}-compare-error`}
+                            role="alert"
+                            className="text-[11px] leading-tight text-red-600 dark:text-red-400 max-w-[14rem]"
+                          >
+                            {vErrors.compareAt}
+                          </p>
+                        )}
+                      </div>
+                    </td>
 
-                  <td className="py-2.5 px-3">
-                    <input
-                      type="number"
-                      min="0"
-                      aria-label={`Estoque da variação ${idx + 1}`}
-                      value={v.stockQuantity}
-                      onChange={(e) =>
-                        handleVariantChange(idx, "stockQuantity", Number(e.target.value))
-                      }
-                      className="w-16 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
-                    />
-                  </td>
+                    <td className="py-2.5 px-3">
+                      <input
+                        type="number"
+                        min="0"
+                        aria-label={`Estoque da variação ${idx + 1}`}
+                        value={v.stockQuantity}
+                        onChange={(e) =>
+                          handleVariantChange(idx, "stockQuantity", Number(e.target.value))
+                        }
+                        className="w-16 px-2.5 py-1.5 rounded-lg bg-surface border border-surface-border font-mono text-xs text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-accent/35"
+                      />
+                    </td>
 
-                  <td className="py-2.5 px-3 text-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`Disponibilidade da variação ${idx + 1}`}
-                      checked={v.isAvailable}
-                      onChange={(e) => handleVariantChange(idx, "isAvailable", e.target.checked)}
-                      className="rounded border-surface-border accent-accent"
-                    />
-                  </td>
-                </tr>
-              ))}
+                    <td className="py-2.5 px-3 text-center pt-3.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Disponibilidade da variação ${idx + 1}`}
+                        checked={v.isAvailable}
+                        onChange={(e) => handleVariantChange(idx, "isAvailable", e.target.checked)}
+                        className="rounded border-surface-border accent-accent"
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

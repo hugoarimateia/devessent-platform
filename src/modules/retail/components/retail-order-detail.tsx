@@ -40,6 +40,7 @@ import {
   setRetailOrderShippingFeeAction,
 } from "../actions/retail-payment.actions";
 import { DataTable } from "@/components/ui/data-table";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { RetailOrderStatusBadge } from "./retail-order-status-badge";
 import { RetailPaymentStatusBadge } from "./retail-payment-status-badge";
 
@@ -78,11 +79,12 @@ export function RetailOrderDetail({
     null
   );
 
-  const [shippingReaisInput, setShippingReaisInput] = React.useState(
+  const [shippingFeeCents, setShippingFeeCents] = React.useState<number | null>(
     initialOrder.shippingFeeCents !== null && initialOrder.shippingFeeCents !== undefined
-      ? (initialOrder.shippingFeeCents / 100).toFixed(2)
-      : "0.00"
+      ? initialOrder.shippingFeeCents
+      : 0
   );
+  const [shippingFeeError, setShippingFeeError] = React.useState<string | null>(null);
   const [generatedShareLink, setGeneratedShareLink] = React.useState<{
     sharePath: string;
     fullShareUrl: string;
@@ -92,11 +94,12 @@ export function RetailOrderDetail({
 
   React.useEffect(() => {
     setOrder(initialOrder);
-    setShippingReaisInput(
+    setShippingFeeCents(
       initialOrder.shippingFeeCents !== null && initialOrder.shippingFeeCents !== undefined
-        ? (initialOrder.shippingFeeCents / 100).toFixed(2)
-        : "0.00"
+        ? initialOrder.shippingFeeCents
+        : 0
     );
+    setShippingFeeError(null);
   }, [initialOrder]);
 
   const currentPaymentStatus = order.paymentStatus || "not_started";
@@ -157,15 +160,17 @@ export function RetailOrderDetail({
     e.preventDefault();
     if (isMutating || !canManageOrders) return;
 
-    const numReais = Number(shippingReaisInput.replace(",", "."));
-    const feeCents = Math.round(numReais * 100);
-    if (!Number.isFinite(feeCents) || feeCents < 0) {
+    if (shippingFeeError || shippingFeeCents === null || shippingFeeCents < 0) {
       setFeedback({
         type: "error",
-        text: "Informe um valor válido de frete (maior ou igual a R$ 0,00).",
+        text:
+          shippingFeeError ||
+          "Informe um valor válido de frete (maior ou igual a R$ 0,00).",
       });
       return;
     }
+
+    const feeCents = shippingFeeCents;
 
     setIsMutating(true);
     setFeedback(null);
@@ -514,12 +519,19 @@ export function RetailOrderDetail({
                     Pedidos com entrega exigem frete definido (&ge; R$ 0,00) antes de liberar o checkout online.
                   </p>
                   <div className="flex items-center gap-2">
-                    <input
+                    <CurrencyInput
                       id="order-shipping-fee-input"
-                      type="text"
-                      value={shippingReaisInput}
-                      onChange={(e) => setShippingReaisInput(e.target.value)}
-                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-surface-border bg-surface text-base sm:text-xs font-mono text-foreground"
+                      valueCents={shippingFeeCents}
+                      allowEmpty={false}
+                      allowZero={true}
+                      aria-invalid={Boolean(shippingFeeError)}
+                      onValueChange={(res) => {
+                        setShippingFeeError(res.error);
+                        if (res.error === null) {
+                          setShippingFeeCents(res.cents ?? 0);
+                        }
+                      }}
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-surface-border bg-surface text-base sm:text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-accent/35"
                     />
                     <button
                       type="submit"
@@ -529,6 +541,11 @@ export function RetailOrderDetail({
                       Salvar frete
                     </button>
                   </div>
+                  {shippingFeeError && (
+                    <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">
+                      {shippingFeeError}
+                    </p>
+                  )}
                 </form>
               )}
 

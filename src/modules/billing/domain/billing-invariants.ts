@@ -1,5 +1,9 @@
 import { createHash } from "crypto";
 import { ForbiddenError, ValidationError } from "@/core/errors/app-error";
+import {
+  numberReaisToCents,
+  parseBrlCurrencyInput,
+} from "@/lib/currency/brl-currency";
 import type {
   BillingCycle,
   BillingInvoiceStatus,
@@ -94,25 +98,29 @@ export const BillingInvariants = {
   },
 
   /**
-   * Converte string/número de valor em reais para centavos inteiros.
+   * Converte string/número de valor em reais para centavos inteiros sem multiplicação indevida por `.`.
    */
   parseReaisToCents(input: string | number): number {
     if (typeof input === "number") {
-      if (!Number.isFinite(input) || input <= 0) {
-        throw new ValidationError("Informe um valor monetário válido maior que zero.");
+      const res = numberReaisToCents(input, { allowZero: false });
+      if (!res.ok || res.cents === null) {
+        throw new ValidationError(
+          res.ok ? "Informe um valor monetário válido maior que zero." : res.message
+        );
       }
-      return Math.round(input * 100);
+      return res.cents;
     }
-    const cleaned = input
-      .trim()
-      .replace(/^R\$\s*/i, "")
-      .replace(/\./g, "")
-      .replace(",", ".");
-    const num = Number(cleaned);
-    if (!Number.isFinite(num) || num <= 0) {
-      throw new ValidationError("Informe um valor monetário válido maior que zero.");
+
+    const res = parseBrlCurrencyInput(input, {
+      allowEmpty: false,
+      allowZero: false,
+    });
+    if (!res.ok || res.cents === null) {
+      throw new ValidationError(
+        res.ok ? "Informe um valor monetário válido maior que zero." : res.message
+      );
     }
-    return Math.round(num * 100);
+    return res.cents;
   },
 
   /**

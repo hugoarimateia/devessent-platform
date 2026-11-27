@@ -25,6 +25,7 @@ import {
   requestRetailPaymentRefundAction,
 } from "../actions/retail-payment.actions";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { AlertBanner } from "@/components/ui/alert-banner";
@@ -58,9 +59,10 @@ export function RetailPaymentDetail({
     approvedCents - payment.refundedAmountCents
   );
 
-  const [refundAmountReais, setRefundAmountReais] = React.useState(
-    (remainingRefundableCents / 100).toFixed(2)
+  const [refundAmountCents, setRefundAmountCents] = React.useState<number | null>(
+    remainingRefundableCents
   );
+  const [refundAmountError, setRefundAmountError] = React.useState<string | null>(null);
   const [refundReason, setRefundReason] = React.useState("");
   const [showRefundBox, setShowRefundBox] = React.useState(false);
 
@@ -73,7 +75,8 @@ export function RetailPaymentDetail({
         ? initialPayment.amountCents
         : 0;
     const rem = Math.max(0, app - initialPayment.refundedAmountCents);
-    setRefundAmountReais((rem / 100).toFixed(2));
+    setRefundAmountCents(rem);
+    setRefundAmountError(null);
   }, [initialPayment]);
 
   function handleReconcile() {
@@ -124,15 +127,23 @@ export function RetailPaymentDetail({
     e.preventDefault();
     setFeedback(null);
 
-    const parsedReais = Number(refundAmountReais.replace(",", "."));
-    const amountCents = Math.round(parsedReais * 100);
-    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+    if (refundAmountError || refundAmountCents === null || refundAmountCents <= 0) {
       setFeedback({
         type: "error",
-        text: "Informe um valor válido em reais para o estorno.",
+        text: refundAmountError || "Informe um valor válido em reais para o estorno.",
       });
       return;
     }
+
+    if (refundAmountCents > remainingRefundableCents) {
+      setFeedback({
+        type: "error",
+        text: "O valor solicitado excede o saldo disponível para estorno.",
+      });
+      return;
+    }
+
+    const amountCents = refundAmountCents;
 
     if (refundReason.trim().length < 3) {
       setFeedback({
@@ -300,13 +311,25 @@ export function RetailPaymentDetail({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <Label htmlFor="refund-amount-input">Valor a estornar (R$)</Label>
-              <Input
+              <CurrencyInput
                 id="refund-amount-input"
-                type="text"
-                value={refundAmountReais}
-                onChange={(e) => setRefundAmountReais(e.target.value)}
-                className="font-mono"
+                valueCents={refundAmountCents}
+                allowEmpty={false}
+                allowZero={false}
+                aria-invalid={Boolean(refundAmountError)}
+                onValueChange={(res) => {
+                  setRefundAmountError(res.error);
+                  if (res.error === null) {
+                    setRefundAmountCents(res.cents);
+                  }
+                }}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-surface-border bg-background font-mono text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
               />
+              {refundAmountError && (
+                <p role="alert" className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {refundAmountError}
+                </p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
