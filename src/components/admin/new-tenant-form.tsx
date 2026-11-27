@@ -11,6 +11,13 @@ import {
   type TenantActionState,
 } from "@/app/actions/tenant.actions";
 
+const FIELD_LABELS: Record<string, string> = {
+  name: "Nome",
+  slug: "Endereço",
+  ownerFullName: "Nome do proprietário",
+  ownerEmail: "E-mail do proprietário",
+};
+
 export function NewTenantForm() {
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
@@ -47,7 +54,7 @@ export function NewTenantForm() {
               <ul className="mt-2 list-disc list-inside space-y-1">
                 {Object.entries(state.fieldErrors).map(([field, errs]) => (
                   <li key={field}>
-                    <strong>{field}:</strong> {errs.join(", ")}
+                    <strong>{FIELD_LABELS[field] ?? field}:</strong> {errs.join(", ")}
                   </li>
                 ))}
               </ul>
@@ -67,7 +74,7 @@ export function NewTenantForm() {
               Dados do Estabelecimento
             </h2>
             <p className="text-xs text-foreground-muted leading-relaxed">
-              Identificação institucional e slug canônico único na plataforma.
+              Identificação institucional e endereço único na plataforma.
             </p>
           </div>
 
@@ -118,10 +125,10 @@ export function NewTenantForm() {
               02 · Responsável
             </span>
             <h2 className="font-display text-base font-bold text-foreground">
-              Proprietário Inicial (Owner Obrigatório)
+              Proprietário Inicial
             </h2>
             <p className="text-xs text-foreground-muted leading-relaxed">
-              A função SQL atômica vinculará este usuário com alçada integral e irrevogável de proprietário.
+              Este usuário receberá acesso integral como proprietário da empresa assim que o cadastro for concluído.
             </p>
           </div>
 
@@ -155,7 +162,7 @@ export function NewTenantForm() {
                 required
                 value={ownerEmail}
                 onChange={(e) => setOwnerEmail(e.target.value)}
-                placeholder="mariana@floricultura.test"
+                placeholder="mariana@empresa.com.br"
                 disabled={isPending}
               />
             </div>
@@ -166,13 +173,13 @@ export function NewTenantForm() {
         <div className="px-6 py-4 bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
           <Link
             href="/admin/empresas"
-            className="inline-flex items-center justify-center min-h-[42px] px-4 rounded-[10px] border border-surface-border bg-surface text-foreground text-xs sm:text-sm font-semibold hover:bg-surface-muted transition-colors"
+            className="inline-flex items-center justify-center min-h-[42px] px-4 rounded-xl border border-surface-border bg-surface text-foreground text-xs sm:text-sm font-semibold hover:bg-surface-muted transition-colors"
           >
             Cancelar
           </Link>
           <Button type="submit" isLoading={isPending} disabled={isPending}>
             <Save className="w-4 h-4" />
-            Criar Estabelecimento com Atomicidade
+            Cadastrar Empresa
           </Button>
         </div>
       </div>

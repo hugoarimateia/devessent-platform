@@ -18,11 +18,11 @@ export function EmptyState({
   return (
     <div
       className={`p-8 sm:p-10 text-center space-y-3 ${
-        embedded ? "" : "rounded-xl border border-surface-border bg-surface"
+        embedded ? "" : "rounded-2xl border border-surface-border bg-surface shadow-[var(--shadow-card)]"
       }`}
     >
       {icon && (
-        <div className="w-11 h-11 rounded-[10px] bg-accent/10 border border-accent/20 flex items-center justify-center text-accent mx-auto">
+        <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent mx-auto">
           {icon}
         </div>
       )}

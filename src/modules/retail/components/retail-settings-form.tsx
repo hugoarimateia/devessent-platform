@@ -12,6 +12,11 @@ import {
   Palette,
 } from "lucide-react";
 import type { RetailStore } from "../types";
+import { AlertBanner } from "@/components/ui/alert-banner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { updateRetailStoreAction } from "../actions/retail-store.actions";
 
 interface RetailSettingsFormProps {
@@ -144,7 +149,7 @@ export function RetailSettingsForm({
             Arquitetura visual mantida pela equipe DevEssent
           </p>
           <p className="text-foreground-muted leading-relaxed">
-            Para preservar a qualidade e estabilidade do site desenvolvido sob medida para o seu negócio, alterações estruturais de layout, tipografia, paleta de cores e seções do storefront são realizadas exclusivamente pela equipe técnica DevEssent mediante solicitação. Aqui você gerencia os parâmetros operacionais da loja, estoque e canais de atendimento.
+            Para preservar a qualidade e estabilidade do site desenvolvido sob medida para o seu negócio, alterações estruturais de layout, tipografia, paleta de cores e seções da vitrine pública são realizadas exclusivamente pela equipe técnica DevEssent mediante solicitação. Aqui você gerencia os parâmetros operacionais da loja, estoque e canais de atendimento.
           </p>
         </div>
       </aside>
@@ -181,24 +186,13 @@ export function RetailSettingsForm({
         )}
 
         {feedback && (
-          <div
-            role="status"
-            className={`p-3.5 mb-6 rounded-xl text-xs flex items-center justify-between border ${
-              feedback.error
-                ? "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300"
-                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-            }`}
+          <AlertBanner
+            variant={feedback.error ? "error" : "success"}
+            onDismiss={() => setFeedback(null)}
+            className="mb-6"
           >
-            <span>{feedback.text}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              aria-label="Fechar aviso"
-              className="font-bold text-xs px-2 cursor-pointer"
-            >
-              ×
-            </button>
-          </div>
+            {feedback.text}
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-8">
@@ -211,10 +205,10 @@ export function RetailSettingsForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label htmlFor="storeName" className="block text-xs font-semibold text-foreground mb-1.5">
-                  Nome Comercial da Loja *
-                </label>
-                <input
+                <Label htmlFor="storeName" required>
+                  Nome Comercial da Loja
+                </Label>
+                <Input
                   id="storeName"
                   name="storeName"
                   type="text"
@@ -222,33 +216,31 @@ export function RetailSettingsForm({
                   disabled={!canWrite || loading}
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
 
               <div>
-                <label htmlFor="currency" className="block text-xs font-semibold text-foreground mb-1.5">
-                  Moeda Padrão *
-                </label>
-                <select
+                <Label htmlFor="currency" required>
+                  Moeda Padrão
+                </Label>
+                <Select
                   id="currency"
                   name="currency"
                   disabled={!canWrite || loading}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 >
                   <option value="BRL">BRL — Real Brasileiro (R$)</option>
                   <option value="USD">USD — Dólar Americano ($)</option>
                   <option value="EUR">EUR — Euro (€)</option>
-                </select>
+                </Select>
               </div>
 
               <div>
-                <label htmlFor="inventoryMode" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="inventoryMode">
                   Modo de Controle de Estoque
-                </label>
-                <select
+                </Label>
+                <Select
                   id="inventoryMode"
                   name="inventoryMode"
                   disabled={!canWrite || loading}
@@ -256,11 +248,10 @@ export function RetailSettingsForm({
                   onChange={(e) =>
                     setInventoryMode(e.target.value as "track_quantity" | "untracked")
                   }
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 >
                   <option value="track_quantity">Controlar quantidade por variante</option>
                   <option value="untracked">Estoque livre / Não rastreado</option>
-                </select>
+              </Select>
               </div>
             </div>
 
@@ -294,26 +285,28 @@ export function RetailSettingsForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="contactEmail" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="contactEmail">
                   E-mail de Atendimento
-                </label>
-                <input
+                </Label>
+                <Input
                   id="contactEmail"
                   name="contactEmail"
                   type="email"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   disabled={!canWrite || loading}
                   placeholder="atendimento@minhaloja.com.br"
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
 
               <div>
-                <label htmlFor="contactPhone" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="contactPhone">
                   Telefone / WhatsApp Comercial
-                </label>
-                <input
+                </Label>
+                <Input
                   id="contactPhone"
                   name="contactPhone"
                   type="text"
@@ -321,55 +314,60 @@ export function RetailSettingsForm({
                   placeholder="(11) 99999-9999"
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label htmlFor="social_instagram" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="social_instagram">
                   Instagram
-                </label>
-                <input
+                </Label>
+                <Input
                   id="social_instagram"
                   name="social_instagram"
-                  type="text"
+                  type="url"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   disabled={!canWrite || loading}
                   placeholder="https://instagram.com/..."
                   value={instagram}
                   onChange={(e) => setInstagram(e.target.value)}
-                  className="w-full px-3 py-2 rounded-[8px] bg-background border border-surface-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
               <div>
-                <label htmlFor="social_tiktok" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="social_tiktok">
                   TikTok
-                </label>
-                <input
+                </Label>
+                <Input
                   id="social_tiktok"
                   name="social_tiktok"
-                  type="text"
+                  type="url"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   disabled={!canWrite || loading}
                   placeholder="https://tiktok.com/@..."
                   value={tiktok}
                   onChange={(e) => setTiktok(e.target.value)}
-                  className="w-full px-3 py-2 rounded-[8px] bg-background border border-surface-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
               <div>
-                <label htmlFor="social_youtube" className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="social_youtube">
                   YouTube
-                </label>
-                <input
+                </Label>
+                <Input
                   id="social_youtube"
                   name="social_youtube"
-                  type="text"
+                  type="url"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   disabled={!canWrite || loading}
                   placeholder="https://youtube.com/@..."
                   value={youtube}
                   onChange={(e) => setYoutube(e.target.value)}
-                  className="w-full px-3 py-2 rounded-[8px] bg-background border border-surface-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                 />
               </div>
             </div>
@@ -377,15 +375,15 @@ export function RetailSettingsForm({
 
           {canWrite && (
             <div className="flex justify-end pt-4 border-t border-surface-border">
-              <button
+              <Button
                 type="submit"
+                size="md"
+                isLoading={loading}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity disabled:opacity-50 cursor-pointer"
-                style={{ backgroundColor: "var(--t-fill, var(--accent))" }}
               >
-                <Save className="w-4 h-4" aria-hidden="true" />
+                {!loading && <Save className="w-4 h-4" aria-hidden="true" />}
                 <span>{loading ? "Salvando..." : "Salvar Configurações Operacionais"}</span>
-              </button>
+              </Button>
             </div>
           )}
         </form>

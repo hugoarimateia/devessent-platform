@@ -6,6 +6,7 @@ interface AlertBannerProps {
   title?: string;
   children: React.ReactNode;
   onDismiss?: () => void;
+  className?: string;
 }
 
 export function AlertBanner({
@@ -13,6 +14,7 @@ export function AlertBanner({
   title,
   children,
   onDismiss,
+  className = "",
 }: AlertBannerProps) {
   const styles = {
     success: {
@@ -41,10 +43,10 @@ export function AlertBanner({
   return (
     <div
       role="alert"
-      className={`p-4 rounded-xl border text-xs sm:text-sm flex items-start justify-between gap-3 ${cfg.container}`}
+      className={`p-4 rounded-xl border text-xs sm:text-sm flex items-start justify-between gap-3 ${cfg.container} ${className}`}
     >
       <div className="flex items-start gap-2.5">
-        <Icon className="w-4 h-4 shrink-0 mt-0.5" />
+        <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-0.5">
           {title && <p className="font-semibold">{title}</p>}
           <div className="leading-relaxed">{children}</div>

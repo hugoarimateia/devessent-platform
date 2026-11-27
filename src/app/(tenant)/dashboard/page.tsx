@@ -480,7 +480,7 @@ export default async function DashboardPage() {
                   label: `${ownersCount + managersCount} gestão · ${staffCount} equipe`,
                   tone: "neutral",
                 }}
-                tooltip="Membros vinculados à unidade respeitando controle RBAC."
+                tooltip="Membros ativos vinculados a esta empresa."
                 href="/dashboard/membros"
               />
             ) : (

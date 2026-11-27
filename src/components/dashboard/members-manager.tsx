@@ -344,8 +344,8 @@ export function MembersManager({
                 }
                 disabled={isPending}
               >
-                <option value="staff">Equipe (staff)</option>
-                {isOwner && <option value="manager">Gestor (manager)</option>}
+                <option value="staff">Equipe</option>
+                {isOwner && <option value="manager">Gestor</option>}
               </Select>
             </div>
 
@@ -377,7 +377,7 @@ export function MembersManager({
                 </h2>
               </div>
               <p className="text-xs text-foreground-muted mt-0.5">
-                Integrantes com acesso ativo e governança RBAC nesta unidade.
+                Integrantes com acesso ativo nesta empresa.
               </p>
             </div>
 
@@ -414,7 +414,7 @@ export function MembersManager({
                   <span
                     className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded ${
                       isSelected
-                        ? "bg-white/20 text-white"
+                        ? "bg-accent-foreground/15 text-accent-foreground"
                         : "bg-surface text-foreground-muted"
                     }`}
                   >
@@ -437,11 +437,11 @@ export function MembersManager({
           <DataTable embedded ariaLabel="Membros do Estabelecimento">
             <thead>
               <tr className="border-b border-surface-border bg-surface-muted/40 text-foreground-muted text-[11px] uppercase tracking-[0.08em]">
-                <th className="py-3 px-5 font-semibold">Nome</th>
-                <th className="py-3 px-4 font-semibold">Papel</th>
-                <th className="py-3 px-4 font-semibold">Data de Vínculo</th>
+                <th scope="col" className="py-3 px-5 font-semibold">Nome</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Papel</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Data de Vínculo</th>
                 {canManage && (
-                  <th className="py-3 px-5 font-semibold text-right">Ações</th>
+                  <th scope="col" className="py-3 px-5 font-semibold text-right">Ações</th>
                 )}
               </tr>
             </thead>
@@ -585,7 +585,7 @@ export function MembersManager({
                     <span
                       className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded ${
                         isSelected
-                          ? "bg-white/20 text-white"
+                          ? "bg-accent-foreground/15 text-accent-foreground"
                           : "bg-surface text-foreground-muted"
                       }`}
                     >
@@ -608,11 +608,11 @@ export function MembersManager({
             <DataTable embedded ariaLabel="Convites de acesso emitidos">
               <thead>
                 <tr className="border-b border-surface-border bg-surface-muted/40 text-foreground-muted text-[11px] uppercase tracking-[0.08em]">
-                  <th className="py-3 px-5 font-semibold">E-mail</th>
-                  <th className="py-3 px-4 font-semibold">Papel Convidado</th>
-                  <th className="py-3 px-4 font-semibold">Situação</th>
-                  <th className="py-3 px-4 font-semibold">Validade</th>
-                  <th className="py-3 px-5 font-semibold text-right">Ação</th>
+                  <th scope="col" className="py-3 px-5 font-semibold">E-mail</th>
+                  <th scope="col" className="py-3 px-4 font-semibold">Papel Convidado</th>
+                  <th scope="col" className="py-3 px-4 font-semibold">Situação</th>
+                  <th scope="col" className="py-3 px-4 font-semibold">Validade</th>
+                  <th scope="col" className="py-3 px-5 font-semibold text-right">Ação</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border text-xs">
@@ -705,7 +705,7 @@ export function MembersManager({
         isLoading={isPending}
         variant="danger"
         title="Revogar Acesso do Membro"
-        description={`Deseja realmente remover "${pendingRemoval?.fullName}" deste estabelecimento? O usuário perderá imediatamente o acesso aos dados protegidos por RLS.`}
+        description={`Deseja realmente remover "${pendingRemoval?.fullName}" deste estabelecimento? O usuário perderá imediatamente o acesso a esta empresa.`}
         confirmLabel="Confirmar Remoção"
       />
 

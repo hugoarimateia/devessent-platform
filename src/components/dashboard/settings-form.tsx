@@ -256,7 +256,7 @@ export function SettingsForm({
               Identidade Visual da Unidade
             </h2>
             <p className="text-xs text-foreground-muted leading-relaxed">
-              Segmento, monograma e cor de destaque próprios desta empresa aplicados ao ambiente.
+              Segmento, sigla e cor de identificação exibidos nos cartões e na pré-visualização da empresa.
             </p>
           </div>
 
@@ -320,7 +320,8 @@ export function SettingsForm({
                       onClick={() => setPrimaryColor(swatch.hex)}
                       title={swatch.label}
                       aria-label={`Selecionar cor ${swatch.label}`}
-                      className={`w-7 h-7 rounded-lg border transition-transform cursor-pointer ${
+                      aria-pressed={isSelected}
+                      className={`w-8 h-8 rounded-lg border transition-transform cursor-pointer ${
                         isSelected
                           ? "scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-surface"
                           : "border-surface-border hover:scale-105"

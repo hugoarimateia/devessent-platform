@@ -16,13 +16,13 @@ export function AccessDeniedState({
   returnLabel = "Retornar ao início",
 }: AccessDeniedStateProps) {
   return (
-    <div className="max-w-lg w-full rounded-xl border border-surface-border bg-surface overflow-hidden">
+    <div className="max-w-lg w-full rounded-2xl border border-surface-border bg-surface shadow-[var(--shadow-card)] overflow-hidden">
       <div className="h-[3px] w-full bg-red-600 dark:bg-red-500" />
       <div className="p-8 space-y-6">
         <div className="flex items-center justify-between border-b border-surface-border pb-4">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.12em] text-red-700 dark:text-red-400">
-            <ShieldAlert className="w-4 h-4" />
-            <span>Governança RBAC · Bloqueio no Servidor</span>
+            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+            <span>Acesso não autorizado</span>
           </div>
           <span className="font-mono text-lg font-bold text-red-700 dark:text-red-400 tabular-nums">
             403
@@ -41,9 +41,9 @@ export function AccessDeniedState({
         <div className="pt-2">
           <Link
             href={returnHref}
-            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[10px] bg-[#10131C] text-white dark:bg-accent dark:text-white hover:bg-[#1E2436] dark:hover:bg-accent-secondary text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-accent text-accent-foreground hover:opacity-95 text-sm font-semibold transition-opacity shadow-sm"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             {returnLabel}
           </Link>
         </div>

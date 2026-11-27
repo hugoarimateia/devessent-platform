@@ -138,7 +138,7 @@ export default async function RetailOrdersPage({
             Gestão de Pedidos
           </h1>
           <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-            Analise solicitações recebidas da vitrine, confirme disponibilidade com baixa transacional de estoque e acompanhe cada etapa até a entrega.
+            Analise solicitações recebidas da vitrine, confirme pedidos com atualização automática de estoque e acompanhe cada etapa até a entrega.
           </p>
         </div>
 

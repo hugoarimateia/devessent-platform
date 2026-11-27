@@ -20,6 +20,7 @@ import type {
 import { ProductInvariants } from "../domain/product-invariants";
 import { DataTable } from "@/components/ui/data-table";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { RetailOrderStatusBadge } from "./retail-order-status-badge";
 import { RetailPaymentStatusBadge } from "./retail-payment-status-badge";
 
@@ -117,7 +118,7 @@ export function RetailOrdersTable({
           title="Total Confirmado (Pedidos)"
           value={ProductInvariants.formatCentsToCurrency(stats.confirmedTotalCents, currency)}
           icon={<ClipboardList className="w-4 h-4" />}
-          description="Soma de pedidos com estoque validado (sem pagamento online)"
+          description="Soma de pedidos confirmados com estoque validado"
         />
         <KpiCard
           title="Histórico Total"
@@ -135,7 +136,7 @@ export function RetailOrdersTable({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold font-display text-foreground">
-                Fila de Solicitações & Pedidos
+                Fila de Solicitações &amp; Pedidos
               </h2>
               <p className="text-xs text-foreground-muted mt-0.5">
                 {totalCount} {totalCount === 1 ? "pedido encontrado" : "pedidos encontrados"} neste estabelecimento
@@ -144,7 +145,7 @@ export function RetailOrdersTable({
 
             <search>
               <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-                <div className="flex items-center gap-2 flex-1 sm:w-64 h-9 px-3 rounded-lg bg-surface-muted/60 border border-surface-border focus-within:border-accent">
+                <div className="flex items-center gap-2 flex-1 sm:w-64 min-h-[40px] px-3 rounded-xl bg-surface-muted/60 border border-surface-border focus-within:border-accent">
                   <Search
                     className="w-3.5 h-3.5 text-foreground-muted pointer-events-none shrink-0"
                     aria-hidden="true"
@@ -155,12 +156,12 @@ export function RetailOrdersTable({
                     onChange={(e) => setSearchValue(e.target.value)}
                     placeholder="Código, cliente ou telefone..."
                     aria-label="Buscar pedidos por código, cliente ou telefone"
-                    className="w-full h-9 bg-transparent text-xs text-foreground focus:outline-none"
+                    className="w-full min-h-[38px] bg-transparent text-base sm:text-xs text-foreground focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="h-9 px-3.5 rounded-lg text-xs font-semibold bg-surface-muted hover:bg-surface-border/60 border border-surface-border text-foreground transition-colors"
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-semibold bg-surface-muted hover:bg-surface-border/60 border border-surface-border text-foreground transition-colors cursor-pointer"
                 >
                   Buscar
                 </button>
@@ -192,25 +193,42 @@ export function RetailOrdersTable({
         </div>
 
         {orders.length === 0 ? (
-          <div className="p-12 text-center text-foreground-muted">
-            <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
-            <p className="text-sm font-medium text-foreground">
-              Nenhum pedido encontrado para os filtros aplicados.
-            </p>
-            <p className="text-xs mt-1">
-              Assim que um cliente enviar uma solicitação pela vitrine pública, ela aparecerá aqui.
-            </p>
-          </div>
+          <EmptyState
+            embedded
+            icon={<ClipboardList className="w-5 h-5" aria-hidden="true" />}
+            title={
+              activeStatus !== "all" || activeSearch.trim()
+                ? "Nenhum pedido encontrado"
+                : "Você ainda não possui pedidos."
+            }
+            description={
+              activeStatus !== "all" || activeSearch.trim()
+                ? "Tente alterar os filtros ou o termo de busca."
+                : "Assim que um cliente enviar uma solicitação pela vitrine pública, ela aparecerá aqui."
+            }
+          />
         ) : (
           <DataTable embedded ariaLabel="Lista de pedidos comerciais da loja">
-            <thead className="bg-surface-muted/50 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
+            <thead className="bg-surface-muted/60 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
               <tr>
-                <th className="py-3 px-5">Pedido</th>
-                <th className="py-3 px-4">Cliente</th>
-                <th className="py-3 px-4">Modalidade</th>
-                <th className="py-3 px-4">Total Solicitado</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-5 text-right">Detalhes</th>
+                <th scope="col" className="py-3 px-5">
+                  Pedido
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Cliente
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Modalidade
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Total Solicitado
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Status
+                </th>
+                <th scope="col" className="py-3 px-5 text-right">
+                  Detalhes
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border text-xs">

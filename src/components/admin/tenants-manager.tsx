@@ -97,7 +97,7 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
           <div
             role="tablist"
             aria-label="Filtrar empresas por status"
-            className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-surface-muted border border-surface-border self-start"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-muted border border-surface-border self-start"
           >
             {tabs.map((tab) => {
               const isSelected = statusFilter === tab.key;
@@ -118,7 +118,7 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
                   <span
                     className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded ${
                       isSelected
-                        ? "bg-white/20 text-white"
+                        ? "bg-accent-foreground/15 text-accent-foreground"
                         : "bg-surface text-foreground-muted"
                     }`}
                   >
@@ -149,12 +149,12 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
           <DataTable embedded ariaLabel="Tabela de gerenciamento de empresas">
             <thead>
               <tr className="border-b border-surface-border bg-surface-muted/40 text-foreground-muted text-[11px] uppercase tracking-[0.08em]">
-                <th className="py-3 px-5 font-semibold">Nome</th>
-                <th className="py-3 px-4 font-semibold">Slug</th>
-                <th className="py-3 px-4 font-semibold">Proprietário Inicial</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold">Cadastrado em</th>
-                <th className="py-3 px-5 font-semibold text-right">Ações Administrativas</th>
+                <th scope="col" className="py-3 px-5 font-semibold">Nome</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Slug</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Proprietário Inicial</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Status</th>
+                <th scope="col" className="py-3 px-4 font-semibold">Cadastrado em</th>
+                <th scope="col" className="py-3 px-5 font-semibold text-right">Ações Administrativas</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border text-xs">
@@ -269,7 +269,7 @@ export function TenantsManager({ tenants }: TenantsManagerProps) {
         }
         description={
           pendingAction?.newStatus === "suspended"
-            ? `Tem certeza de que deseja suspender "${pendingAction?.tenantName}"? Todos os membros perderão imediatamente o acesso operacional via RLS.`
+            ? `Tem certeza de que deseja suspender "${pendingAction?.tenantName}"? Todos os membros perderão imediatamente o acesso à plataforma.`
             : `Deseja restaurar o status ativo de "${pendingAction?.tenantName}" e liberar o acesso operacional aos seus membros?`
         }
         confirmLabel={

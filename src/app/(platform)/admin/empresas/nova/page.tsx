@@ -16,9 +16,9 @@ export default function NovaEmpresaPage() {
           { label: "Empresas", href: "/admin/empresas" },
           { label: "Nova Empresa" },
         ]}
-        eyebrow="Provisionamento Transacional"
+        eyebrow="Cadastro de Empresa"
         title="Cadastrar Novo Estabelecimento"
-        description="Criação atômica de estabelecimento, configurações padrão e vínculo irrevogável do proprietário inicial."
+        description="Cadastre um novo estabelecimento com configurações iniciais e proprietário vinculado."
       />
 
       <NewTenantForm />

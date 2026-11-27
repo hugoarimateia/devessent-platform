@@ -25,6 +25,7 @@ import { ProductInvariants } from "../domain/product-invariants";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface RetailDashboardProps {
   tenantSlug?: string;
@@ -58,7 +59,7 @@ export function RetailDashboard({
             Catálogo & Gestão de Produtos
           </h1>
           <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-            Administre produtos, variantes, imagens e níveis de estoque da sua loja mantendo o isolamento completo por estabelecimento.
+            Administre produtos, variações, imagens e níveis de estoque da sua loja em um único painel operacional.
           </p>
         </div>
 
@@ -185,23 +186,46 @@ export function RetailDashboard({
         </div>
 
         {recentProducts.length === 0 ? (
-          <div className="p-12 text-center text-foreground-muted">
-            <Package className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
-            <p className="text-sm font-medium">Nenhum produto cadastrado no catálogo.</p>
-            <p className="text-xs mt-1">
-              Clique em &quot;Novo Produto&quot; para iniciar seu catálogo comercial.
-            </p>
-          </div>
+          <EmptyState
+            embedded
+            icon={<Package className="w-5 h-5" aria-hidden="true" />}
+            title="Seu catálogo começa aqui."
+            description="Adicione produtos para organizar seu catálogo e começar a vender."
+            action={
+              canWrite ? (
+                <Link
+                  href="/dashboard/retail/produtos/novo"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:opacity-95 transition-opacity"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Cadastrar produto</span>
+                </Link>
+              ) : undefined
+            }
+          />
         ) : (
           <DataTable embedded ariaLabel="Produtos recentes do catálogo">
-            <thead className="bg-surface-muted/50 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
+            <thead className="bg-surface-muted/60 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
               <tr>
-                <th className="py-3 px-5">Produto</th>
-                <th className="py-3 px-4">Categorias</th>
-                <th className="py-3 px-4">Preço</th>
-                <th className="py-3 px-4">Estoque Total</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-5 text-right">Ação</th>
+                <th scope="col" className="py-3 px-5">
+                  Produto
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Categorias
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Preço
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Estoque Total
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Status
+                </th>
+                <th scope="col" className="py-3 px-5 text-right">
+                  Ação
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border text-xs">

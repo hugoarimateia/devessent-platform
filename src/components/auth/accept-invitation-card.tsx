@@ -55,12 +55,12 @@ export function AcceptInvitationCard({
   };
 
   return (
-    <div className="max-w-lg w-full mx-auto rounded-xl border border-surface-border bg-surface overflow-hidden">
+    <div className="max-w-lg w-full mx-auto rounded-2xl border border-surface-border bg-surface shadow-[var(--shadow-card)] overflow-hidden">
       <div className="h-[3px] w-full bg-accent" />
       <div className="p-7 sm:p-8 space-y-6">
         <div className="space-y-2 border-b border-surface-border pb-5">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
-            <Building2 className="w-3.5 h-3.5" />
+            <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Vinculação de Estabelecimento</span>
           </div>
           <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-foreground">
@@ -94,16 +94,16 @@ export function AcceptInvitationCard({
         {feedback && !feedback.success && (
           <div
             role="alert"
-            className="p-3.5 rounded-[10px] border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5"
+            className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5"
           >
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span className="font-medium leading-relaxed">{feedback.error}</span>
           </div>
         )}
 
         {/* Convite Indisponível ou Estabelecimento Suspenso */}
         {!isPendingStatus && (
-          <div className="p-4 rounded-[10px] border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 text-xs space-y-1">
+          <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 text-xs space-y-1">
             <p className="font-bold">
               {isTenantSuspended ? "Estabelecimento Suspenso" : "Convite Indisponível"}
             </p>
@@ -128,9 +128,9 @@ export function AcceptInvitationCard({
             </p>
             <Link
               href={`/login?redirect=/convite/${token}`}
-              className="w-full flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[10px] bg-[#10131C] text-white dark:bg-accent text-sm font-semibold hover:bg-[#1E2436] dark:hover:bg-accent-secondary transition-colors"
+              className="w-full flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-opacity shadow-sm"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4" aria-hidden="true" />
               Entrar com {email}
             </Link>
           </div>
@@ -139,9 +139,9 @@ export function AcceptInvitationCard({
         {/* Autenticado com e-mail divergente */}
         {isPendingStatus && isLoggedIn && !emailMatches && (
           <div className="space-y-4">
-            <div className="p-4 rounded-[10px] border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs space-y-1.5">
+            <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs space-y-1.5">
               <p className="font-bold flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Identidade Divergente
               </p>
               <p className="leading-relaxed">
@@ -150,7 +150,7 @@ export function AcceptInvitationCard({
             </div>
             <Link
               href={`/auth/logout?redirect=${encodeURIComponent(`/convite/${token}`)}`}
-              className="w-full flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-[10px] border border-surface-border bg-surface text-foreground hover:bg-surface-muted text-xs font-semibold transition-colors"
+              className="w-full flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-surface-border bg-surface text-foreground hover:bg-surface-muted text-xs font-semibold transition-colors"
             >
               Trocar de Conta
             </Link>

@@ -64,14 +64,14 @@ export default async function AdminGlobalPage() {
               Painel Central de Gestão SaaS
             </h1>
             <p className="text-sm text-foreground-muted leading-relaxed">
-              Visão executiva de estabelecimentos registrados, provisionamento atômico com proprietário inicial e trilha de auditoria.
+              Visão executiva de estabelecimentos registrados, cadastro com proprietário inicial e histórico de atividades.
             </p>
           </div>
 
           <div className="flex items-center flex-wrap gap-2.5 shrink-0">
             <Link
               href="/admin/empresas"
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-[10px] border border-surface-border bg-surface hover:bg-surface-muted text-[13px] font-semibold text-foreground transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-[13px] font-semibold text-foreground transition-colors"
             >
               <Building2 className="w-4 h-4 text-foreground-muted" />
               <span>Gerenciar Empresas</span>
@@ -152,7 +152,7 @@ export default async function AdminGlobalPage() {
                 <p className="text-xs text-foreground-muted mt-2">
                   {suspendedCount === 0
                     ? "Nenhuma suspensão ativa"
-                    : "Bloqueadas via RLS"}
+                    : "Acesso suspenso"}
                 </p>
               </div>
             </div>
@@ -166,7 +166,7 @@ export default async function AdminGlobalPage() {
                   {totalAuditCount ?? 0}
                 </p>
                 <p className="text-xs text-accent font-medium mt-2">
-                  Trilha persistida em SQL
+                  Registros de auditoria
                 </p>
               </div>
             </div>
@@ -190,7 +190,7 @@ export default async function AdminGlobalPage() {
                   </span>
                 </div>
                 <p className="text-xs text-foreground-muted mt-0.5">
-                  Empresas provisionadas, slugs canônicos e proprietários iniciais.
+                  Empresas cadastradas, endereços na plataforma e proprietários iniciais.
                 </p>
               </div>
 
@@ -217,11 +217,11 @@ export default async function AdminGlobalPage() {
               >
                 <thead>
                   <tr className="border-b border-surface-border bg-surface-muted/40 text-foreground-muted text-[11px] uppercase tracking-[0.08em]">
-                    <th className="py-3 px-5 font-semibold">Estabelecimento</th>
-                    <th className="py-3 px-4 font-semibold">Slug</th>
-                    <th className="py-3 px-4 font-semibold">Proprietário</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-5 font-semibold text-right">Cadastro</th>
+                    <th scope="col" className="py-3 px-5 font-semibold">Estabelecimento</th>
+                    <th scope="col" className="py-3 px-4 font-semibold">Slug</th>
+                    <th scope="col" className="py-3 px-4 font-semibold">Proprietário</th>
+                    <th scope="col" className="py-3 px-4 font-semibold">Status</th>
+                    <th scope="col" className="py-3 px-5 font-semibold text-right">Cadastro</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border text-xs">
@@ -322,13 +322,13 @@ export default async function AdminGlobalPage() {
 
             <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-3">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-                Provisionamento Atômico
+                Expansão de Empresas
               </p>
               <h3 className="font-display text-sm font-bold text-foreground">
                 Expansão de Unidades Comerciais
               </h3>
               <p className="text-xs text-foreground-muted leading-relaxed">
-                Crie um novo estabelecimento vinculando imediatamente o proprietário inicial e as configurações padrão na mesma transação.
+                Crie um novo estabelecimento vinculando o proprietário inicial e as configurações padrão em um único fluxo.
               </p>
               <Link
                 href="/admin/empresas/nova"

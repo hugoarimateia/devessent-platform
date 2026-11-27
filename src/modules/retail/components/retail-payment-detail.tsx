@@ -24,6 +24,10 @@ import {
   reconcileRetailPaymentAction,
   requestRetailPaymentRefundAction,
 } from "../actions/retail-payment.actions";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { AlertBanner } from "@/components/ui/alert-banner";
 
 interface RetailPaymentDetailProps {
   tenantId: string;
@@ -184,11 +188,11 @@ export function RetailPaymentDetail({
             Voltar para Recebimentos & Pagamentos
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold text-foreground">
+            <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground tracking-tight">
               Transação do Pedido {orderNumber}
             </h1>
             <RetailPaymentStatusBadge status={payment.status} showFullLabel />
-            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold uppercase tracking-wider bg-accent/12 text-accent border border-accent/25">
               Sandbox
             </span>
           </div>
@@ -200,26 +204,29 @@ export function RetailPaymentDetail({
 
         {canManagePayments && (
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={isPending}
               onClick={handleReconcile}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-surface-border bg-surface-card hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-              Verificar no Provedor
-            </button>
+              <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} aria-hidden="true" />
+              Verificar status
+            </Button>
 
             {payment.status === "pending" && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={isPending}
                 onClick={handleCancelPending}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-semibold text-rose-700 dark:text-rose-300 transition-colors disabled:opacity-50"
+                className="border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300"
               >
-                <XCircle className="w-3.5 h-3.5" />
-                Cancelar Sessão Pendente
-              </button>
+                <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                Cancelar cobrança pendente
+              </Button>
             )}
 
             {(payment.status === "paid" || payment.status === "partially_refunded") &&
@@ -228,10 +235,10 @@ export function RetailPaymentDetail({
                   type="button"
                   disabled={isPending}
                   onClick={() => setShowRefundBox((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Solicitar Estorno
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Solicitar estorno
                 </button>
               )}
           </div>
@@ -239,31 +246,29 @@ export function RetailPaymentDetail({
       </div>
 
       {feedback && (
-        <div
-          className={`rounded-xl border p-3.5 text-xs font-medium ${
-            feedback.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200"
-          }`}
+        <AlertBanner
+          variant={feedback.type === "success" ? "success" : "error"}
+          title={feedback.type === "success" ? "Operação concluída" : "Não foi possível concluir"}
+          onDismiss={() => setFeedback(null)}
         >
           {feedback.text}
-        </div>
+        </AlertBanner>
       )}
 
       {/* Alerta de Divergência */}
       {payment.divergenceAlert && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+        <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
-              Baixa Automática Bloqueada por Divergência Financeira
+              Confirmação automática bloqueada por divergência
             </h2>
             <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
               Motivo detectado na conciliação:{" "}
               <strong className="font-mono">{payment.divergenceAlert}</strong>
             </p>
             <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-1">
-              Por segurança transacional, o pedido não foi marcado como pago automaticamente. Verifique os eventos de webhook abaixo.
+              Por segurança, o pedido não foi marcado como pago automaticamente. Verifique os detalhes técnicos de conciliação abaixo.
             </p>
           </div>
         </div>
@@ -273,15 +278,15 @@ export function RetailPaymentDetail({
       {showRefundBox && canManagePayments && (
         <form
           onSubmit={handleRefundSubmit}
-          className="rounded-xl border border-amber-500/35 bg-amber-500/[0.06] p-5 space-y-4"
+          className="rounded-2xl border border-amber-500/35 bg-amber-500/[0.06] p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-foreground">
-                Solicitar Estorno ao Provedor (Sandbox)
+                Solicitar Estorno (Sandbox)
               </h3>
               <p className="text-xs text-foreground-muted">
-                O status só será atualizado após confirmação autoritativa do estorno pelo gateway. Saldo disponível:{" "}
+                O status só será atualizado após confirmação do estorno pelo provedor. Saldo disponível:{" "}
                 <strong>
                   {ProductInvariants.formatCentsToCurrency(
                     remainingRefundableCents,
@@ -294,53 +299,43 @@ export function RetailPaymentDetail({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label
-                htmlFor="refund-amount-input"
-                className="block text-xs font-medium text-foreground mb-1"
-              >
-                Valor a estornar (R$)
-              </label>
-              <input
+              <Label htmlFor="refund-amount-input">Valor a estornar (R$)</Label>
+              <Input
                 id="refund-amount-input"
                 type="text"
                 value={refundAmountReais}
                 onChange={(e) => setRefundAmountReais(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground font-mono"
+                className="font-mono"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label
-                htmlFor="refund-reason-input"
-                className="block text-xs font-medium text-foreground mb-1"
-              >
-                Motivo do estorno
-              </label>
-              <input
+              <Label htmlFor="refund-reason-input">Motivo do estorno</Label>
+              <Input
                 id="refund-reason-input"
                 type="text"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                placeholder="Ex.: Solicitação de desistência do comprador antes do envio"
-                className="w-full h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground"
+                placeholder="Ex.: Desistência do comprador antes do envio"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setShowRefundBox(false)}
-              className="px-3 py-1.5 rounded-lg border border-surface-border text-xs font-medium text-foreground"
             >
               Cancelar
-            </button>
+            </Button>
             <button
               type="submit"
               disabled={isPending}
-              className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white disabled:opacity-50"
+              className="min-h-[36px] px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
-              {isPending ? "Processando estorno..." : "Confirmar Estorno no Gateway"}
+              {isPending ? "Processando estorno..." : "Confirmar estorno"}
             </button>
           </div>
         </form>
@@ -348,35 +343,35 @@ export function RetailPaymentDetail({
 
       {/* Resumo Financeiro e Conta Recebedora */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 rounded-xl border border-surface-border bg-surface-card p-5 space-y-4">
+        <div className="lg:col-span-2 rounded-2xl border border-surface-border bg-surface p-5 space-y-4 shadow-[var(--shadow-card)]">
           <h2 className="text-sm font-semibold text-foreground">
             Resumo Financeiro da Transação
           </h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-lg bg-surface-muted/60 border border-surface-border">
+            <div className="p-3.5 rounded-xl bg-surface-muted/60 border border-surface-border">
               <span className="text-[11px] text-foreground-muted block">
                 Valor do Pedido
               </span>
-              <span className="text-base font-bold text-foreground">
+              <span className="text-base font-bold font-display text-foreground tabular-nums">
                 {ProductInvariants.formatCentsToCurrency(payment.amountCents, payment.currency)}
               </span>
             </div>
 
-            <div className="p-3 rounded-lg bg-surface-muted/60 border border-surface-border">
+            <div className="p-3.5 rounded-xl bg-surface-muted/60 border border-surface-border">
               <span className="text-[11px] text-foreground-muted block">
                 Valor Aprovado
               </span>
-              <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="text-base font-bold font-display text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {ProductInvariants.formatCentsToCurrency(approvedCents, payment.currency)}
               </span>
             </div>
 
-            <div className="p-3 rounded-lg bg-surface-muted/60 border border-surface-border">
+            <div className="p-3.5 rounded-xl bg-surface-muted/60 border border-surface-border">
               <span className="text-[11px] text-foreground-muted block">
                 Valor Estornado
               </span>
-              <span className="text-base font-bold text-amber-600 dark:text-amber-400">
+              <span className="text-base font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums">
                 {ProductInvariants.formatCentsToCurrency(
                   payment.refundedAmountCents,
                   payment.currency
@@ -384,11 +379,11 @@ export function RetailPaymentDetail({
               </span>
             </div>
 
-            <div className="p-3 rounded-lg bg-surface-muted/60 border border-surface-border">
+            <div className="p-3.5 rounded-xl bg-surface-muted/60 border border-surface-border">
               <span className="text-[11px] text-foreground-muted block">
                 Saldo Líquido
               </span>
-              <span className="text-base font-bold text-foreground">
+              <span className="text-base font-bold font-display text-foreground tabular-nums">
                 {ProductInvariants.formatCentsToCurrency(
                   Math.max(0, approvedCents - payment.refundedAmountCents),
                   payment.currency
@@ -402,10 +397,10 @@ export function RetailPaymentDetail({
               <span className="text-foreground-muted">Pedido Comercial: </span>
               <Link
                 href={`/dashboard/retail/pedidos/${payment.orderId}`}
-                className="font-mono font-bold text-brand-primary hover:underline inline-flex items-center gap-1"
+                className="font-mono font-bold text-accent hover:underline inline-flex items-center gap-1"
               >
                 {orderNumber}
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </Link>{" "}
               <span className="ml-1.5">
                 <RetailOrderStatusBadge status={payment.order.status} />
@@ -413,7 +408,7 @@ export function RetailPaymentDetail({
             </div>
 
             <div>
-              <span className="text-foreground-muted">Comprador (Minimizado LGPD): </span>
+              <span className="text-foreground-muted">Comprador: </span>
               <strong className="text-foreground">
                 {payment.customerNameMinimized || "Cliente"}
               </strong>
@@ -430,17 +425,17 @@ export function RetailPaymentDetail({
             </div>
 
             <div>
-              <span className="text-foreground-muted">ID Externo no Provedor: </span>
+              <span className="text-foreground-muted">Código da Transação: </span>
               <span className="font-mono text-foreground">
-                {payment.externalPaymentId || "Aguardando captura"}
+                {payment.externalPaymentId || "Aguardando confirmação"}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-surface-border bg-surface-card p-5 space-y-3">
+        <div className="rounded-2xl border border-surface-border bg-surface p-5 space-y-3 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-foreground">
               Destino do Recebimento
             </h2>
@@ -457,12 +452,12 @@ export function RetailPaymentDetail({
             </div>
             <div className="flex justify-between">
               <span className="text-foreground-muted">Ambiente:</span>
-              <span className="font-mono font-semibold text-violet-600 dark:text-violet-400 uppercase">
+              <span className="font-mono font-semibold text-accent uppercase">
                 {payment.environment}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-foreground-muted">Seller Account ID:</span>
+              <span className="text-foreground-muted">Conta recebedora:</span>
               <span className="font-mono font-semibold text-foreground">
                 {payment.sellerAccountId}
               </span>
@@ -477,113 +472,128 @@ export function RetailPaymentDetail({
         </div>
       </div>
 
-      {/* Histórico de Tentativas de Checkout */}
-      <div className="rounded-xl border border-surface-border bg-surface-card p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">
-          Tentativas de Sessão de Checkout ({payment.attempts.length})
-        </h2>
+      {/* Detalhes técnicos e conciliação (recolhível para suporte/auditoria, aberto se houver divergência) */}
+      <details
+        open={Boolean(payment.divergenceAlert)}
+        className="rounded-2xl border border-surface-border bg-surface shadow-[var(--shadow-card)] overflow-hidden"
+      >
+        <summary className="px-5 py-4 cursor-pointer select-none flex items-center justify-between gap-2 text-sm font-semibold text-foreground hover:bg-surface-muted/40 transition-colors">
+          <span>
+            Detalhes técnicos e conciliação ({payment.attempts.length} tentativa(s) · {payment.events.length} evento(s))
+          </span>
+          <span className="text-xs font-normal text-foreground-muted">Suporte e auditoria</span>
+        </summary>
 
-        {payment.attempts.length === 0 ? (
-          <p className="text-xs text-foreground-muted">
-            Nenhuma tentativa registrada.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {payment.attempts.map((att) => (
-              <div
-                key={att.id}
-                className="p-3 rounded-lg border border-surface-border bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-foreground">
-                      Tentativa #{att.attemptNumber}
-                    </span>
-                    <RetailPaymentStatusBadge status={att.status} />
-                    <span className="font-mono text-[11px] text-foreground-muted">
-                      Pref: {att.externalAttemptId || "—"}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-foreground-muted">
-                    Idempotency Key:{" "}
-                    <span className="font-mono">{att.idempotencyKey}</span>
-                  </div>
-                </div>
-                <div className="text-right text-[11px] text-foreground-muted">
-                  <div className="font-semibold text-foreground">
-                    {ProductInvariants.formatCentsToCurrency(att.amountCents, att.currency)}
-                  </div>
-                  <div>
-                    {new Date(att.createdAt).toLocaleString("pt-BR", {
-                      timeZone: "America/Sao_Paulo",
-                    })}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className="p-5 pt-2 space-y-5 border-t border-surface-border">
+          {/* Histórico de Tentativas de Checkout */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
+              Tentativas de pagamento ({payment.attempts.length})
+            </h3>
 
-      {/* Trilha de Eventos e Webhooks Autenticados */}
-      <div className="rounded-xl border border-surface-border bg-surface-card p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">
-          Eventos & Webhooks Recebidos ({payment.events.length})
-        </h2>
-
-        {payment.events.length === 0 ? (
-          <p className="text-xs text-foreground-muted">
-            Nenhum webhook recebido do provedor até o momento.
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {payment.events.map((evt) => (
-              <div
-                key={evt.id}
-                className="p-3.5 rounded-lg border border-surface-border bg-surface-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold text-foreground">
-                      {evt.eventType}
-                    </span>
-                    {evt.signatureVerified ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                        <CheckCircle2 className="w-3 h-3" />
-                        HMAC Verificado
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25">
-                        Assinatura Não Verificada
-                      </span>
-                    )}
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-surface-muted border border-surface-border text-foreground-muted">
-                      {evt.processingStatus}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-foreground-muted font-mono">
-                    Event ID: {evt.externalEventId}
-                  </div>
-                  {evt.errorMessage && (
-                    <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                      Detalhe: {evt.errorMessage}
+            {payment.attempts.length === 0 ? (
+              <p className="text-xs text-foreground-muted">
+                Nenhuma tentativa registrada.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {payment.attempts.map((att) => (
+                  <div
+                    key={att.id}
+                    className="p-3 rounded-xl border border-surface-border bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-foreground">
+                          Tentativa #{att.attemptNumber}
+                        </span>
+                        <RetailPaymentStatusBadge status={att.status} />
+                        <span className="font-mono text-[11px] text-foreground-muted">
+                          Pref: {att.externalAttemptId || "—"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-foreground-muted">
+                        Chave de idempotência:{" "}
+                        <span className="font-mono">{att.idempotencyKey}</span>
+                      </div>
                     </div>
-                  )}
-                </div>
-
-                <div className="text-right text-[11px] text-foreground-muted shrink-0">
-                  <div className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {new Date(evt.createdAt).toLocaleString("pt-BR", {
-                      timeZone: "America/Sao_Paulo",
-                    })}
+                    <div className="text-right text-[11px] text-foreground-muted">
+                      <div className="font-semibold text-foreground tabular-nums">
+                        {ProductInvariants.formatCentsToCurrency(att.amountCents, att.currency)}
+                      </div>
+                      <div>
+                        {new Date(att.createdAt).toLocaleString("pt-BR", {
+                          timeZone: "America/Sao_Paulo",
+                        })}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Trilha de Eventos e Notificações Autenticadas */}
+          <div className="space-y-3 pt-4 border-t border-surface-border">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
+              Eventos recebidos do provedor ({payment.events.length})
+            </h3>
+
+            {payment.events.length === 0 ? (
+              <p className="text-xs text-foreground-muted">
+                Nenhum evento de conciliação recebido do provedor até o momento.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {payment.events.map((evt) => (
+                  <div
+                    key={evt.id}
+                    className="p-3.5 rounded-xl border border-surface-border bg-surface-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-foreground">
+                          {evt.eventType}
+                        </span>
+                        {evt.signatureVerified ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                            Assinatura verificada
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+                            Assinatura não verificada
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-surface-muted border border-surface-border text-foreground-muted">
+                          {evt.processingStatus}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-foreground-muted font-mono">
+                        Evento: {evt.externalEventId}
+                      </div>
+                      {evt.errorMessage && (
+                        <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          Detalhe: {evt.errorMessage}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-right text-[11px] text-foreground-muted shrink-0">
+                      <div className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" aria-hidden="true" />
+                        {new Date(evt.createdAt).toLocaleString("pt-BR", {
+                          timeZone: "America/Sao_Paulo",
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

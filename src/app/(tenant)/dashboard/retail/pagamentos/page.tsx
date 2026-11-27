@@ -157,7 +157,7 @@ export default async function RetailPaymentsPage({
             Pagamentos & Recebimentos
           </h1>
           <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-            Acompanhe os pagamentos recebidos diretamente na conta do seu estabelecimento, audite conciliações via webhook e gerencie estornos confirmados.
+            Acompanhe os pagamentos recebidos pela sua loja, confira o histórico financeiro e gerencie estornos.
           </p>
         </div>
 

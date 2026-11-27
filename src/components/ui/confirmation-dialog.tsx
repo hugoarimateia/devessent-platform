@@ -28,7 +28,9 @@ export function ConfirmationDialog({
   isLoading = false,
 }: ConfirmationDialogProps) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = React.useRef(false);
   const titleId = React.useId();
+  const descId = React.useId();
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -38,22 +40,49 @@ export function ConfirmationDialog({
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
+      dialog.returnValue = "";
     }
   }, [open]);
 
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    if (e.target === dialogRef.current && !isLoading) {
-      onClose();
-    }
+  const isPointerOutside = (e: React.PointerEvent<HTMLDialogElement>) => {
+    const d = dialogRef.current;
+    if (!d) return false;
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onClose={onClose}
-      onClick={handleBackdropClick}
-      className="w-full max-w-md rounded-2xl p-0 shadow-elevated bg-surface-elevated text-foreground border border-surface-border backdrop:bg-black/60"
+      aria-describedby={descId}
+      {...({ closedby: isLoading ? "none" : "any" } as Record<string, string>)}
+      onCancel={(e) => {
+        if (isLoading) e.preventDefault();
+      }}
+      onClose={() => {
+        if (dialogRef.current) {
+          dialogRef.current.returnValue = "";
+        }
+        onClose();
+      }}
+      onPointerDown={(e) => {
+        if (!isLoading && !("closedBy" in HTMLDialogElement.prototype)) {
+          pressedOutsideRef.current = isPointerOutside(e);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (
+          !isLoading &&
+          !("closedBy" in HTMLDialogElement.prototype) &&
+          pressedOutsideRef.current &&
+          isPointerOutside(e)
+        ) {
+          onClose();
+        }
+        pressedOutsideRef.current = false;
+      }}
+      className="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 shadow-elevated bg-surface-elevated text-foreground border border-surface-border backdrop:bg-black/60"
     >
       <div className="p-6 space-y-4">
         <div className="flex items-start gap-3.5">
@@ -65,9 +94,9 @@ export function ConfirmationDialog({
             }`}
           >
             {variant === "danger" ? (
-              <AlertTriangle className="w-5 h-5" />
+              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
             ) : (
-              <ShieldAlert className="w-5 h-5" />
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
             )}
           </div>
 
@@ -75,7 +104,7 @@ export function ConfirmationDialog({
             <h2 id={titleId} className="text-base font-bold text-foreground">
               {title}
             </h2>
-            <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
+            <p id={descId} className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
               {description}
             </p>
           </div>

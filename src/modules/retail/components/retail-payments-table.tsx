@@ -23,6 +23,9 @@ import type {
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_PRESENTATION } from "../domain/payment-invariants";
 import { ProductInvariants } from "../domain/product-invariants";
 import { RetailPaymentStatusBadge } from "./retail-payment-status-badge";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface RetailPaymentsTableProps {
   items: RetailPayment[];
@@ -117,7 +120,7 @@ export function RetailPaymentsTable({
   return (
     <div className="space-y-6">
       {/* Status da Conexão com o Provedor (Por Estabelecimento) */}
-      <div className="rounded-xl border border-surface-border bg-surface-card p-5 shadow-xs">
+      <div className="rounded-2xl border border-surface-border bg-surface p-5 shadow-[var(--shadow-card)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div
@@ -127,24 +130,24 @@ export function RetailPaymentsTable({
                   : "bg-amber-500/10 border-amber-500/25 text-amber-600 dark:text-amber-400"
               }`}
             >
-              <ShieldCheck className="w-5 h-5" />
+              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-foreground">
                   Conta Recebedora do Estabelecimento
                 </h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold uppercase tracking-wider bg-accent/12 text-accent border border-accent/25">
                   Modo Sandbox · Sem Cobrança Real
                 </span>
                 {connection.status === "connected" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                     Conectada
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                    Aguardando Ativação Técnica
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                    Aguardando ativação
                   </span>
                 )}
               </div>
@@ -154,7 +157,7 @@ export function RetailPaymentsTable({
                     Provedor:{" "}
                     <strong className="text-foreground">
                       {connection.provider === "xampp_sandbox"
-                        ? "Mercado Pago Checkout Pro (Simulador Local Sandbox)"
+                        ? "Mercado Pago Checkout Pro (Ambiente Sandbox)"
                         : "Mercado Pago Checkout Pro"}
                     </strong>{" "}
                     · Titular recebedor:{" "}
@@ -166,19 +169,19 @@ export function RetailPaymentsTable({
                     </span>
                   </>
                 ) : (
-                  "O recebimento pertence integralmente à sua loja. Solicite à equipe técnica da DevEssent a vinculação da sua conta recebedora."
+                  "O recebimento é direcionado diretamente para a conta da sua loja. Solicite à equipe da DevEssent a vinculação da sua conta recebedora."
                 )}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-foreground-muted border-t lg:border-t-0 pt-3 lg:pt-0 border-surface-border">
-            <div className="px-3 py-1.5 rounded-lg bg-surface-muted/70 border border-surface-border">
+            <div className="px-3.5 py-2 rounded-xl bg-surface-muted/70 border border-surface-border">
               <span className="block text-[10px] uppercase tracking-wider text-foreground-muted">
-                Governança de Credenciais
+                Segurança da conta
               </span>
               <span className="font-medium text-foreground">
-                Criptografia AES-256-GCM gerida pela DevEssent
+                Conexão protegida e gerenciada pela DevEssent
               </span>
             </div>
           </div>
@@ -187,14 +190,14 @@ export function RetailPaymentsTable({
 
       {/* Cards de Indicadores Financeiros (Apenas valores confirmados na receita) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4">
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.05] p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-foreground-muted">
               Recebido Líquido Confirmado
             </span>
-            <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </div>
-          <p className="text-xl font-bold text-foreground mt-1.5">
+          <p className="text-xl font-bold font-display text-foreground tabular-nums mt-1.5">
             {ProductInvariants.formatCentsToCurrency(stats.netReceivedCents, "BRL")}
           </p>
           <p className="text-[11px] text-foreground-muted mt-1">
@@ -202,60 +205,61 @@ export function RetailPaymentsTable({
           </p>
         </div>
 
-        <div className="rounded-xl border border-surface-border bg-surface-card p-4">
+        <div className="rounded-2xl border border-surface-border bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-foreground-muted">
               Pedidos Pagos
             </span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </div>
-          <p className="text-xl font-bold text-foreground mt-1.5">
+          <p className="text-xl font-bold font-display text-foreground tabular-nums mt-1.5">
             {stats.paidOrdersCount}
           </p>
           <p className="text-[11px] text-foreground-muted mt-1">
-            Confirmados pelo gateway
+            Confirmados
           </p>
         </div>
 
-        <div className="rounded-xl border border-surface-border bg-surface-card p-4">
+        <div className="rounded-2xl border border-surface-border bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-foreground-muted">
               Total Pendente
             </span>
-            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           </div>
-          <p className="text-xl font-bold text-foreground mt-1.5">
+          <p className="text-xl font-bold font-display text-foreground tabular-nums mt-1.5">
             {ProductInvariants.formatCentsToCurrency(stats.pendingCents, "BRL")}
           </p>
           <p className="text-[11px] text-foreground-muted mt-1">
             {stats.pendingPaymentsCount}{" "}
-            {stats.pendingPaymentsCount === 1 ? "sessão aberta" : "sessões abertas"}
+            {stats.pendingPaymentsCount === 1 ? "pagamento pendente" : "pagamentos pendentes"}
           </p>
         </div>
 
-        <div className="rounded-xl border border-surface-border bg-surface-card p-4">
+        <div className="rounded-2xl border border-surface-border bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-foreground-muted">
               Recusado / Expirado
             </span>
-            <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
           </div>
-          <p className="text-xl font-bold text-foreground mt-1.5">
+          <p className="text-xl font-bold font-display text-foreground tabular-nums mt-1.5">
             {ProductInvariants.formatCentsToCurrency(stats.rejectedOrExpiredCents, "BRL")}
           </p>
           <p className="text-[11px] text-foreground-muted mt-1">
-            {stats.rejectedPaymentsCount} tentativas sem captura
+            {stats.rejectedPaymentsCount}{" "}
+            {stats.rejectedPaymentsCount === 1 ? "tentativa não concluída" : "tentativas não concluídas"}
           </p>
         </div>
 
-        <div className="rounded-xl border border-surface-border bg-surface-card p-4">
+        <div className="rounded-2xl border border-surface-border bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-foreground-muted">
               Total Estornado
             </span>
-            <RotateCcw className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <RotateCcw className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           </div>
-          <p className="text-xl font-bold text-foreground mt-1.5">
+          <p className="text-xl font-bold font-display text-foreground tabular-nums mt-1.5">
             {ProductInvariants.formatCentsToCurrency(stats.refundedCents, "BRL")}
           </p>
           <p className="text-[11px] text-foreground-muted mt-1">
@@ -266,19 +270,18 @@ export function RetailPaymentsTable({
       </div>
 
       {stats.divergenceAlertsCount > 0 && (
-        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 flex items-center justify-between gap-4">
+        <div role="alert" className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
             <div>
               <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
-                Alerta de Governança Financeira: {stats.divergenceAlertsCount}{" "}
+                Atenção: divergência identificada em {stats.divergenceAlertsCount}{" "}
                 {stats.divergenceAlertsCount === 1
-                  ? "transação apresentou divergência"
-                  : "transações apresentaram divergência"}{" "}
-                e teve baixa automática bloqueada.
+                  ? "transação com confirmação bloqueada."
+                  : "transações com confirmação bloqueada."}
               </p>
               <p className="text-[11px] text-rose-700/90 dark:text-rose-300/90">
-                Verifique o detalhe das transações com alerta de divergência para auditoria.
+                Consulte os detalhes da transação correspondente para conferir o motivo.
               </p>
             </div>
           </div>
@@ -286,14 +289,14 @@ export function RetailPaymentsTable({
       )}
 
       {/* Gráfico de Evolução de Recebimentos */}
-      <div className="rounded-xl border border-surface-border bg-surface-card p-5">
+      <div className="rounded-2xl border border-surface-border bg-surface p-5 shadow-[var(--shadow-card)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
               Evolução de Recebimentos Confirmados
             </h3>
             <p className="text-xs text-foreground-muted">
-              Contabiliza exclusivamente pagamentos aprovados pelo gateway, deduzidos de estornos confirmados.
+              Considera exclusivamente pagamentos aprovados, deduzidos de estornos confirmados.
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs text-foreground-muted">
@@ -355,89 +358,83 @@ export function RetailPaymentsTable({
       </div>
 
       {/* Barra de Filtros */}
-      <div className="rounded-xl border border-surface-border bg-surface-card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-foreground-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  applyFilters({ q: search, page: 1 });
-                }
+      <search aria-label="Filtrar transações de pagamento">
+        <div className="rounded-2xl border border-surface-border bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="lg:col-span-2 relative">
+              <Search className="w-4 h-4 text-foreground-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    applyFilters({ q: search, page: 1 });
+                  }
+                }}
+                aria-label="Buscar por código do pagamento ou referência"
+                placeholder="Buscar por código externo ou referência..."
+                className="pl-10"
+              />
+            </div>
+
+            <Select
+              aria-label="Filtrar por status do pagamento"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                applyFilters({ status: e.target.value, page: 1 });
               }}
-              placeholder="Buscar por ID externo ou referência..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-            />
+            >
+              {STATUS_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filtrar por meio de pagamento"
+              value={methodFilter}
+              onChange={(e) => {
+                setMethodFilter(e.target.value);
+                applyFilters({ method: e.target.value, page: 1 });
+              }}
+            >
+              {METHOD_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filtrar por período"
+              value={periodDays}
+              onChange={(e) => {
+                setPeriodDays(e.target.value);
+                applyFilters({ period: e.target.value, page: 1 });
+              }}
+            >
+              {PERIOD_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
           </div>
-
-          <select
-            aria-label="Filtrar por status do pagamento"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              applyFilters({ status: e.target.value, page: 1 });
-            }}
-            className="h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-          >
-            {STATUS_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtrar por meio de pagamento"
-            value={methodFilter}
-            onChange={(e) => {
-              setMethodFilter(e.target.value);
-              applyFilters({ method: e.target.value, page: 1 });
-            }}
-            className="h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-          >
-            {METHOD_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtrar por período"
-            value={periodDays}
-            onChange={(e) => {
-              setPeriodDays(e.target.value);
-              applyFilters({ period: e.target.value, page: 1 });
-            }}
-            className="h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-          >
-            {PERIOD_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
         </div>
-      </div>
+      </search>
 
       {/* Lista / Tabela de Transações */}
       {items.length === 0 ? (
-        <div className="rounded-xl border border-surface-border bg-surface-card p-10 text-center">
-          <div className="w-11 h-11 rounded-xl bg-surface-muted border border-surface-border flex items-center justify-center mx-auto mb-3 text-foreground-muted">
-            <CreditCard className="w-5 h-5" />
-          </div>
-          <h3 className="text-sm font-semibold text-foreground">
-            Nenhuma transação financeira encontrada
-          </h3>
-          <p className="text-xs text-foreground-muted mt-1 max-w-md mx-auto">
-            Quando seus compradores iniciarem pagamentos online para pedidos confirmados, as sessões, aprovações e conciliações aparecerão aqui.
-          </p>
-        </div>
+        <EmptyState
+          icon={<CreditCard className="w-5 h-5" aria-hidden="true" />}
+          title="Nenhuma transação encontrada"
+          description="Quando seus clientes iniciarem pagamentos online para pedidos confirmados, os recebimentos e conciliações aparecerão aqui."
+        />
       ) : (
-        <div className="rounded-xl border border-surface-border bg-surface-card overflow-hidden">
+        <div className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-[var(--shadow-card)]">
           <div
             tabIndex={0}
             role="region"
@@ -484,7 +481,7 @@ export function RetailPaymentsTable({
                     scope="col"
                     className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-foreground-muted border-b border-surface-border"
                   >
-                    ID Externo
+                    Referência
                   </th>
                   <th
                     scope="col"
@@ -507,12 +504,12 @@ export function RetailPaymentsTable({
                     >
                       <th
                         scope="row"
-                        className="sticky left-0 z-[1] bg-surface-card py-3.5 px-4 font-semibold text-foreground whitespace-nowrap border-b border-surface-border"
+                        className="sticky left-0 z-[1] bg-surface py-3.5 px-4 font-semibold text-foreground whitespace-nowrap border-b border-surface-border"
                       >
                         <Link
                           href={`/dashboard/retail/pedidos/${item.orderId}`}
                           prefetch={false}
-                          className="font-mono text-xs font-bold text-brand-primary hover:underline"
+                          className="font-mono text-xs font-bold text-accent hover:underline"
                         >
                           {item.orderNumber || item.orderId.slice(0, 8)}
                         </Link>

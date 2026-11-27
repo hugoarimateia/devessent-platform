@@ -302,7 +302,7 @@ export function RetailOrderDetail({
                   Itens Solicitados ({order.items.length})
                 </h2>
                 <p className="text-xs text-foreground-muted mt-0.5">
-                  Snapshot comercial registrado no momento da solicitação
+                  Itens e valores registrados no momento do pedido
                 </p>
               </div>
               <span className="text-xs font-mono text-foreground-muted">
@@ -311,12 +311,20 @@ export function RetailOrderDetail({
             </div>
 
             <DataTable embedded ariaLabel="Itens deste pedido">
-              <thead className="bg-surface-muted/50 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
+              <thead className="bg-surface-muted/60 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
                 <tr>
-                  <th className="py-3 px-5">Produto / Variante</th>
-                  <th className="py-3 px-4">Preço Unit.</th>
-                  <th className="py-3 px-4">Qtd</th>
-                  <th className="py-3 px-5 text-right">Subtotal</th>
+                  <th scope="col" className="py-3 px-5">
+                    Produto / Variante
+                  </th>
+                  <th scope="col" className="py-3 px-4">
+                    Preço Unit.
+                  </th>
+                  <th scope="col" className="py-3 px-4">
+                    Qtd
+                  </th>
+                  <th scope="col" className="py-3 px-5 text-right">
+                    Subtotal
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border text-xs">
@@ -499,8 +507,8 @@ export function RetailOrderDetail({
                     htmlFor="order-shipping-fee-input"
                     className="flex items-center gap-1.5 text-xs font-semibold text-foreground"
                   >
-                    <Truck className="w-3.5 h-3.5 text-accent" />
-                    <span>Definir Frete Determinístico (R$)</span>
+                    <Truck className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                    <span>Definir valor do frete (R$)</span>
                   </label>
                   <p className="text-[11px] text-foreground-muted leading-snug">
                     Pedidos com entrega exigem frete definido (&ge; R$ 0,00) antes de liberar o checkout online.
@@ -511,14 +519,14 @@ export function RetailOrderDetail({
                       type="text"
                       value={shippingReaisInput}
                       onChange={(e) => setShippingReaisInput(e.target.value)}
-                      className="flex-1 h-9 px-3 rounded-lg border border-surface-border bg-surface text-xs font-mono text-foreground"
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-surface-border bg-surface text-base sm:text-xs font-mono text-foreground"
                     />
                     <button
                       type="submit"
                       disabled={isMutating}
-                      className="h-9 px-3.5 rounded-lg bg-surface-card hover:bg-surface-muted border border-surface-border text-xs font-semibold text-foreground transition-colors disabled:opacity-50"
+                      className="min-h-[40px] px-3.5 rounded-xl bg-surface hover:bg-surface-muted border border-surface-border text-xs font-semibold text-foreground transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                      Salvar Frete
+                      Salvar frete
                     </button>
                   </div>
                 </form>
@@ -533,10 +541,10 @@ export function RetailOrderDetail({
                     disabled={isMutating}
                     data-testid="generate-payment-share-link-btn"
                     onClick={handleGenerateShareLink}
-                    className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#6C4EF2] to-[#5638DC] text-white shadow-sm hover:brightness-105 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                    className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold bg-accent text-accent-foreground shadow-sm hover:opacity-95 flex items-center justify-center gap-2 transition-opacity disabled:opacity-50 cursor-pointer"
                   >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Emitir Link Seguro de Pagamento (72h)</span>
+                    <CreditCard className="w-4 h-4" aria-hidden="true" />
+                    <span>Emitir link de pagamento (72h)</span>
                   </button>
                 ) : (
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
@@ -551,30 +559,31 @@ export function RetailOrderDetail({
                     className="p-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.06] space-y-2.5 text-xs"
                   >
                     <div className="font-semibold text-emerald-800 dark:text-emerald-200">
-                      Link Público Opaco de Pagamento (Zero PII)
+                      Link seguro de pagamento para o cliente
                     </div>
                     <input
                       type="text"
                       readOnly
+                      aria-label="URL do link de pagamento"
                       value={generatedShareLink.fullShareUrl}
-                      className="w-full h-8 px-2.5 rounded-lg border border-surface-border bg-surface font-mono text-[11px] text-foreground"
+                      className="w-full h-9 px-2.5 rounded-xl border border-surface-border bg-surface font-mono text-[11px] text-foreground"
                     />
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleCopyShareLink}
-                        className="flex-1 h-8 px-3 rounded-lg bg-surface hover:bg-surface-muted border border-surface-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5"
+                        className="flex-1 h-9 px-3 rounded-xl bg-surface hover:bg-surface-muted border border-surface-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedLink ? "Copiado!" : "Copiar Link"}</span>
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{copiedLink ? "Copiado!" : "Copiar link"}</span>
                       </button>
                       <Link
                         href={generatedShareLink.sharePath}
                         target="_blank"
-                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5"
+                        className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5"
                       >
-                        <span>Abrir Checkout</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Abrir checkout</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>
                     </div>
                   </div>
@@ -585,8 +594,8 @@ export function RetailOrderDetail({
                     href={`/dashboard/retail/pagamentos/${linkedPayment.id}`}
                     className="w-full min-h-[38px] px-3.5 py-2 rounded-xl border border-surface-border bg-surface-muted/50 hover:bg-surface-muted text-xs font-semibold text-foreground flex items-center justify-between transition-colors"
                   >
-                    <span>Auditar Transação & Webhooks</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-accent" />
+                    <span>Ver detalhes do pagamento</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                   </Link>
                 )}
               </div>
@@ -619,13 +628,13 @@ export function RetailOrderDetail({
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Ex.: Confirmado com cliente / Estoque conferido..."
-                    className="w-full h-9 px-3 rounded-lg text-xs bg-surface-muted/60 border border-surface-border text-foreground focus:outline-none focus:border-accent"
+                    className="w-full min-h-[40px] px-3 rounded-xl text-base sm:text-xs bg-surface-muted/60 border border-surface-border text-foreground focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 {order.status === "requested" && inventoryMode === "track_quantity" && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5 leading-relaxed">
-                    Ao <strong>Confirmar Pedido</strong>, o sistema validará o saldo atual e realizará a baixa transacional do estoque.
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5 leading-relaxed">
+                    Ao <strong>Confirmar Pedido</strong>, o sistema validará o saldo disponível e fará a baixa automática do estoque.
                   </p>
                 )}
 
@@ -637,9 +646,9 @@ export function RetailOrderDetail({
                       disabled={isMutating}
                       data-testid={`transition-to-${statusOption}`}
                       onClick={() => handleTransition(statusOption)}
-                      className={`w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50 ${
+                      className={`w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer ${
                         statusOption === "confirmed" || statusOption === "completed"
-                          ? "bg-gradient-to-r from-[#6C4EF2] to-[#5638DC] text-white shadow-sm hover:brightness-105"
+                          ? "bg-accent text-accent-foreground shadow-sm hover:opacity-95"
                           : "bg-surface-muted border border-surface-border text-foreground hover:bg-surface-border/60"
                       }`}
                     >
@@ -654,13 +663,13 @@ export function RetailOrderDetail({
                       disabled={isMutating}
                       data-testid="transition-to-cancelled"
                       onClick={() => handleTransition("cancelled")}
-                      className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold border border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                      className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold border border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       <XCircle className="w-4 h-4" aria-hidden="true" />
                       <span>
                         {order.stockDeducted
-                          ? "Cancelar Pedido & Estornar Estoque"
-                          : "Cancelar Pedido"}
+                          ? "Cancelar pedido e retornar estoque"
+                          : "Cancelar pedido"}
                       </span>
                     </button>
                   )}
@@ -669,7 +678,7 @@ export function RetailOrderDetail({
             ) : (
               <p className="text-xs text-foreground-muted pt-2 border-t border-surface-border">
                 {allowedNext.length === 0
-                  ? "Este pedido encontra-se em estado terminal."
+                  ? "Este pedido já foi encerrado."
                   : "Seu perfil possui acesso somente leitura a este pedido."}
               </p>
             )}

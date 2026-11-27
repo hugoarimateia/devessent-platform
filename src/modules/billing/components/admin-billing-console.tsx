@@ -250,7 +250,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
             Comercial &amp; Billing SaaS — DevEssent
           </h1>
           <p className="text-xs sm:text-sm text-foreground-muted mt-0.5">
-            Receitas próprias da software house: mensalidades recorrentes (Fluxo B) e contratos de implantação 50/50 (Fluxo C). Isolado das vendas Retail dos clientes.
+            Receitas próprias da DevEssent: mensalidades recorrentes e contratos de implantação 50/50. Isolado das vendas das lojas.
           </p>
         </div>
 
@@ -292,9 +292,9 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
           )}
           <span>
             <strong className="text-foreground">
-              {providerStatus.configValid ? "Governança ativa:" : "Atenção (fail-closed):"}
+              {providerStatus.configValid ? "Configuração ativa:" : "Atenção:"}
             </strong>{" "}
-            {providerStatus.statusNote} Cobranças reais estão bloqueadas (fail-closed) e nenhuma loja é suspensa automaticamente em caso de atraso.
+            {providerStatus.statusNote} Cobranças reais estão bloqueadas no ambiente Sandbox e nenhuma loja é suspensa automaticamente em caso de atraso.
           </span>
         </div>
         <span className="font-mono text-[11px] shrink-0 text-foreground">
@@ -322,7 +322,11 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
       )}
 
       {/* Abas */}
-      <div className="flex flex-wrap gap-2 border-b border-surface-border pb-3">
+      <div
+        role="tablist"
+        aria-label="Seções de cobrança e contratos"
+        className="flex flex-wrap gap-2 border-b border-surface-border pb-3"
+      >
         {(
           [
             { id: "overview", label: "Visão Geral", icon: Layers },
@@ -345,11 +349,13 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               data-testid={`billing-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 active
-                  ? "bg-accent text-white shadow-xs"
+                  ? "bg-accent text-accent-foreground shadow-xs"
                   : "bg-surface border border-surface-border text-foreground-muted hover:text-foreground hover:bg-surface-muted"
               }`}
             >
@@ -402,7 +408,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
 
             <div className="p-4 rounded-xl bg-surface border border-surface-border space-y-1">
               <span className="text-[11px] font-mono uppercase text-foreground-muted">
-                Implantação 50/50 (Fluxo C)
+                Implantação 50/50
               </span>
               <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
                 {BillingInvariants.formatCentsToBrl(metrics.confirmedImplementationCents)}
@@ -420,7 +426,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
                 <h2 className="text-sm font-bold font-display text-foreground">
                   Cobranças Recorrentes Recentes ({overview.recentInvoices.length})
                 </h2>
-                <span className="text-[11px] font-mono text-foreground-muted">Fluxo B · SaaS</span>
+                <span className="text-[11px] font-mono text-foreground-muted">Recorrência SaaS</span>
               </div>
               {overview.recentInvoices.length === 0 ? (
                 <p className="p-5 text-xs text-foreground-muted">
@@ -697,7 +703,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 px-4 rounded-xl bg-accent text-white text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
             >
               Cadastrar Plano Comercial
             </button>
@@ -1046,7 +1052,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
             <button
               type="submit"
               disabled={busy || !subPlanId || !subTenantId}
-              className="w-full py-2.5 px-4 rounded-xl bg-accent text-white text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
             >
               Criar Assinatura Contratual
             </button>
@@ -1054,7 +1060,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
         </div>
       )}
 
-      {/* ==================== ABA 4: CONTRATOS 50/50 (FLUXO C) ==================== */}
+      {/* ==================== ABA 4: CONTRATOS 50/50 ==================== */}
       {activeTab === "contracts" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <div className="xl:col-span-8 space-y-4">
@@ -1235,7 +1241,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
                                 })
                               )
                             }
-                            className="px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
+                            className="px-3 py-1.5 rounded-lg bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
                           >
                             Confirmar Entrega do Projeto
                           </button>
@@ -1386,7 +1392,7 @@ export function AdminBillingConsole({ overview }: { overview: GlobalBillingOverv
             <button
               type="submit"
               disabled={busy || !ctTenantId}
-              className="w-full py-2.5 px-4 rounded-xl bg-accent text-white text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
             >
               Registrar Contrato 50/50
             </button>

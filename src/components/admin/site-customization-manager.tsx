@@ -13,6 +13,11 @@ import {
   CreditCard,
   Lock,
 } from "lucide-react";
+import { AlertBanner } from "@/components/ui/alert-banner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { AdminRetailStoreOverview } from "@/modules/retail/services/retail-store-service";
 import type {
   RetailPaymentConnectionSummary,
@@ -237,23 +242,13 @@ export function SiteCustomizationManager({
         </div>
 
         {feedback && (
-          <div
-            role="status"
-            className={`p-3.5 mb-6 rounded-xl text-xs flex items-center justify-between border ${
-              feedback.error
-                ? "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300"
-                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-            }`}
+          <AlertBanner
+            variant={feedback.error ? "error" : "success"}
+            onDismiss={() => setFeedback(null)}
+            className="mb-6"
           >
-            <span>{feedback.text}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="font-bold text-xs px-2 cursor-pointer"
-            >
-              ×
-            </button>
-          </div>
+            {feedback.text}
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-8">
@@ -265,13 +260,11 @@ export function SiteCustomizationManager({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div
-                onClick={() => setTemplate("editorial")}
-                className={`p-5 rounded-xl border cursor-pointer transition-all ${
-                  template === "editorial"
+              <label
+                className={`block p-5 rounded-xl border cursor-pointer transition-all ${template === "editorial"
                     ? "border-accent bg-accent/10 ring-1 ring-accent"
                     : "border-surface-border bg-background hover:border-foreground/35"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold font-display uppercase tracking-wider text-foreground">
@@ -289,15 +282,13 @@ export function SiteCustomizationManager({
                 <p className="text-xs text-foreground-muted leading-relaxed">
                   Tipografia editorial de alto respiro, paleta off-white e destaque para fotografia autoral.
                 </p>
-              </div>
+              </label>
 
-              <div
-                onClick={() => setTemplate("experimental")}
-                className={`p-5 rounded-xl border cursor-pointer transition-all ${
-                  template === "experimental"
+              <label
+                className={`block p-5 rounded-xl border cursor-pointer transition-all ${template === "experimental"
                     ? "border-accent bg-accent/10 ring-1 ring-accent"
                     : "border-surface-border bg-background hover:border-foreground/35"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold font-display uppercase tracking-wider text-foreground">
@@ -315,7 +306,7 @@ export function SiteCustomizationManager({
                 <p className="text-xs text-foreground-muted leading-relaxed">
                   Composição gráfica dark em alto contraste, acentos neon e layout streetwear modular.
                 </p>
-              </div>
+              </label>
             </div>
           </div>
 
@@ -328,107 +319,112 @@ export function SiteCustomizationManager({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-hero-badge">
                   Badge do Hero (Temporada / Linha)
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="admin-hero-badge"
                   type="text"
                   value={heroBadge}
                   onChange={(e) => setHeroBadge(e.target.value)}
                   placeholder="Ex: NEW SEASON — SPRING 2026"
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-announcement-bar">
                   Barra de Anúncios do Topo
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="admin-announcement-bar"
                   type="text"
                   value={announcementBar}
                   onChange={(e) => setAnnouncementBar(e.target.value)}
                   placeholder="Ex: FRETE GRÁTIS ACIMA DE R$ 250"
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-brand-headline">
                   Headline Principal (Hero)
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="admin-brand-headline"
                   type="text"
                   value={brandHeadline}
                   onChange={(e) => setBrandHeadline(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-brand-subheadline">
                   Subtítulo / Manifesto Curto
-                </label>
-                <input
+                </Label>
+                <Input
+                  id="admin-brand-subheadline"
                   type="text"
                   value={brandSubheadline}
                   onChange={(e) => setBrandSubheadline(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">
+              <Label htmlFor="admin-about-text">
                 Texto Institucional / Sobre a Marca
-              </label>
-              <textarea
+              </Label>
+              <Textarea
+                id="admin-about-text"
                 rows={3}
                 value={aboutText}
                 onChange={(e) => setAboutText(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-none"
+                className="resize-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-accent-color">
                   Cor de Destaque da Vitrine (#RRGGBB)
-                </label>
+                </Label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
+                    aria-label="Seletor visual de cor de destaque da vitrine"
                     value={/^#[0-9A-Fa-f]{6}$/.test(accentColor) ? accentColor : "#111111"}
                     onChange={(e) => setAccentColor(e.target.value)}
-                    className="w-10 h-10 rounded-lg border border-surface-border p-1 bg-background cursor-pointer"
+                    className="w-11 h-11 rounded-xl border border-surface-border p-1 bg-background cursor-pointer shrink-0"
                   />
-                  <input
+                  <Input
+                    id="admin-accent-color"
                     type="text"
                     value={accentColor}
                     onChange={(e) => setAccentColor(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    className="font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <Label htmlFor="admin-secondary-color">
                   Cor Secundária de Superfície (#RRGGBB)
-                </label>
+                </Label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
+                    aria-label="Seletor visual de cor secundária de superfície"
                     value={/^#[0-9A-Fa-f]{6}$/.test(secondaryColor) ? secondaryColor : "#f4f3f0"}
                     onChange={(e) => setSecondaryColor(e.target.value)}
-                    className="w-10 h-10 rounded-lg border border-surface-border p-1 bg-background cursor-pointer"
+                    className="w-11 h-11 rounded-xl border border-surface-border p-1 bg-background cursor-pointer shrink-0"
                   />
-                  <input
+                  <Input
+                    id="admin-secondary-color"
                     type="text"
                     value={secondaryColor}
                     onChange={(e) => setSecondaryColor(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    className="font-mono"
                   />
                 </div>
               </div>
@@ -436,14 +432,10 @@ export function SiteCustomizationManager({
           </div>
 
           <div className="flex justify-end pt-4 border-t border-surface-border">
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-accent hover:bg-accent-secondary text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <Save className="w-4 h-4" aria-hidden="true" />
+            <Button type="submit" size="md" isLoading={loading} disabled={loading}>
+              {!loading && <Save className="w-4 h-4" aria-hidden="true" />}
               <span>{loading ? "Aplicando..." : "Salvar Arquitetura Visual"}</span>
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -460,12 +452,12 @@ export function SiteCustomizationManager({
                 <h2 className="font-display text-lg font-bold text-foreground">
                   Gateway de Pagamentos do Lojista — {selectedStore.storeName}
                 </h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30">
-                  Sandbox Fail-Closed
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-accent/12 text-accent border border-accent/25">
+                  Ambiente Sandbox
                 </span>
               </div>
               <p className="text-xs text-foreground-muted">
-                Vincule a conta recebedora isolada do estabelecimento. Os tokens são criptografados com AES-256-GCM e jamais ficam visíveis ao lojista.
+                Vincule a conta recebedora isolada do estabelecimento. As credenciais são armazenadas de forma criptografada e protegida.
               </p>
             </div>
           </div>
@@ -485,95 +477,80 @@ export function SiteCustomizationManager({
         </div>
 
         {paymentFeedback && (
-          <div
-            role="status"
-            className={`p-3.5 rounded-xl text-xs flex items-center justify-between border ${
-              paymentFeedback.error
-                ? "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300"
-                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-            }`}
+          <AlertBanner
+            variant={paymentFeedback.error ? "error" : "success"}
+            onDismiss={() => setPaymentFeedback(null)}
           >
-            <span>{paymentFeedback.text}</span>
-            <button
-              type="button"
-              onClick={() => setPaymentFeedback(null)}
-              className="font-bold text-xs px-2 cursor-pointer"
-            >
-              ×
-            </button>
-          </div>
+            {paymentFeedback.text}
+          </AlertBanner>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="admin-seller-account-id"
-              className="block text-xs font-semibold text-foreground mb-1.5"
-            >
+            <Label htmlFor="admin-seller-account-id">
               Seller Account ID (Mercado Pago Sandbox)
-            </label>
-            <input
+            </Label>
+            <Input
               id="admin-seller-account-id"
               type="text"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={sellerAccountId}
               onChange={(e) => setSellerAccountId(e.target.value)}
               placeholder="Ex: MP-SANDBOX-VERTICE-01"
-              className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm font-mono text-foreground"
+              className="font-mono"
             />
           </div>
 
           <div>
-            <label
-              htmlFor="admin-seller-account-label"
-              className="block text-xs font-semibold text-foreground mb-1.5"
-            >
+            <Label htmlFor="admin-seller-account-label">
               Identificação Comercial da Conta Recebedora
-            </label>
-            <input
+            </Label>
+            <Input
               id="admin-seller-account-label"
               type="text"
               value={sellerAccountLabel}
               onChange={(e) => setSellerAccountLabel(e.target.value)}
               placeholder="Ex: Vértice Studio Recebimentos"
-              className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm text-foreground"
             />
           </div>
 
           <div>
-            <label
+            <Label
               htmlFor="admin-sandbox-access-token"
-              className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-1.5"
+              className="flex items-center gap-1.5"
             >
-              <Lock className="w-3.5 h-3.5 text-accent" />
+              <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Access Token do Vendedor (Apenas Sandbox)</span>
-            </label>
-            <input
+            </Label>
+            <Input
               id="admin-sandbox-access-token"
               type="password"
               autoComplete="new-password"
               value={sandboxAccessToken}
               onChange={(e) => setSandboxAccessToken(e.target.value)}
               placeholder="Cole o Access Token Sandbox (TEST-...)"
-              className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm font-mono text-foreground"
+              className="font-mono"
             />
           </div>
 
           <div>
-            <label
+            <Label
               htmlFor="admin-sandbox-webhook-secret"
-              className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-1.5"
+              className="flex items-center gap-1.5"
             >
-              <Lock className="w-3.5 h-3.5 text-accent" />
+              <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Webhook Signing Secret (HMAC-SHA256)</span>
-            </label>
-            <input
+            </Label>
+            <Input
               id="admin-sandbox-webhook-secret"
               type="password"
               autoComplete="new-password"
               value={sandboxWebhookSecret}
               onChange={(e) => setSandboxWebhookSecret(e.target.value)}
               placeholder="Informe o segredo HMAC sandbox para webhooks"
-              className="w-full px-3.5 py-2.5 rounded-[10px] bg-background border border-surface-border text-xs sm:text-sm font-mono text-foreground"
+              className="font-mono"
             />
           </div>
         </div>

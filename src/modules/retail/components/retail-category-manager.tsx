@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Tag, Plus, Edit, Trash2 } from "lucide-react";
+import { Tag, Plus, Edit, Trash2, X } from "lucide-react";
 import type { RetailCategory } from "../types";
 import {
   createCategoryAction,
@@ -10,6 +10,15 @@ import {
   deleteCategoryAction,
 } from "../actions/retail-category.actions";
 import { ProductInvariants } from "../domain/product-invariants";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DataTable } from "@/components/ui/data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { AlertBanner } from "@/components/ui/alert-banner";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 
 interface RetailCategoryManagerProps {
   tenantId: string;
@@ -27,6 +36,7 @@ export function RetailCategoryManager({
 
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [editingCategory, setEditingCategory] = React.useState<RetailCategory | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<RetailCategory | null>(null);
 
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
@@ -38,14 +48,32 @@ export function RetailCategoryManager({
   const [feedback, setFeedback] = React.useState<{ text: string; error?: boolean } | null>(null);
 
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = React.useRef(false);
+  const modalTitleId = React.useId();
 
   React.useEffect(() => {
-    if (isModalOpen) {
-      dialogRef.current?.showModal();
-    } else {
-      dialogRef.current?.close();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isModalOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isModalOpen && dialog.open) {
+      dialog.close();
+      dialog.returnValue = "";
     }
   }, [isModalOpen]);
+
+  const isPointerOutsideModal = (e: React.PointerEvent<HTMLDialogElement>) => {
+    const dialog = dialogRef.current;
+    if (!dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    );
+  };
 
   const openCreateModal = () => {
     setEditingCategory(null);
@@ -98,25 +126,30 @@ export function RetailCategoryManager({
     setLoading(false);
 
     if (!res.success) {
-      setFeedback({ text: res.error || "Erro ao salvar categoria.", error: true });
+      setFeedback({ text: res.error || "Não foi possível salvar a categoria.", error: true });
     } else {
+      setFeedback({
+        text: editingCategory
+          ? "Categoria atualizada com sucesso."
+          : "Categoria criada com sucesso.",
+      });
       setIsModalOpen(false);
       router.refresh();
     }
   };
 
-  const handleDelete = async (cat: RetailCategory) => {
-    if (!confirm(`Tem certeza que deseja excluir a categoria '${cat.name}'?`)) {
-      return;
-    }
-
+  const executeDelete = async () => {
+    if (!pendingDelete) return;
+    const cat = pendingDelete;
     setLoading(true);
     const res = await deleteCategoryAction(tenantId, cat.id);
     setLoading(false);
+    setPendingDelete(null);
 
     if (!res.success) {
-      setFeedback({ text: res.error || "Erro ao excluir categoria.", error: true });
+      setFeedback({ text: res.error || "Não foi possível excluir a categoria.", error: true });
     } else {
+      setFeedback({ text: `Categoria "${cat.name}" excluída com sucesso.` });
       router.refresh();
     }
   };
@@ -124,241 +157,284 @@ export function RetailCategoryManager({
   return (
     <div className="space-y-6">
       {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface p-5 rounded-[16px] border border-border shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface p-5 sm:p-6 rounded-2xl border border-surface-border shadow-[var(--shadow-card)]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground tracking-tight">
             Categorias do Catálogo
           </h1>
-          <p className="text-xs text-foreground-muted mt-0.5">
+          <p className="text-xs sm:text-sm text-foreground-muted mt-0.5">
             Estruture seções, departamentos e coleções para organizar seus produtos
           </p>
         </div>
 
         {canWrite && (
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold text-white shadow-xs hover:opacity-95 transition-opacity"
-            style={{ backgroundColor: "var(--t-fill, var(--accent))" }}
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nova Categoria</span>
-          </button>
+          <Button type="button" onClick={openCreateModal} size="md">
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Nova categoria</span>
+          </Button>
         )}
       </div>
 
       {feedback && (
-        <div
-          role="status"
-          className={`p-3 rounded-[10px] text-xs flex items-center justify-between border ${
-            feedback.error
-              ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400"
-              : "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-          }`}
+        <AlertBanner
+          variant={feedback.error ? "error" : "success"}
+          title={feedback.error ? "Não foi possível concluir" : "Alteração registrada"}
+          onDismiss={() => setFeedback(null)}
         >
-          <span>{feedback.text}</span>
-          <button onClick={() => setFeedback(null)} className="font-bold text-xs px-2">
-            ×
-          </button>
-        </div>
+          {feedback.text}
+        </AlertBanner>
       )}
 
       {/* Tabela de Categorias */}
-      <div className="rounded-[16px] bg-surface border border-border overflow-hidden shadow-xs">
+      <div className="rounded-2xl bg-surface border border-surface-border overflow-hidden shadow-[var(--shadow-card)]">
         {categories.length === 0 ? (
-          <div className="p-16 text-center text-foreground-muted">
-            <Tag className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <h3 className="text-sm font-semibold text-foreground">Nenhuma categoria cadastrada</h3>
-            <p className="text-xs mt-1">Crie a primeira categoria para organizar seu catálogo.</p>
-          </div>
+          <EmptyState
+            embedded
+            icon={<Tag className="w-5 h-5" aria-hidden="true" />}
+            title="Nenhuma categoria cadastrada"
+            description="Crie categorias para organizar produtos por coleção, departamento ou linha comercial."
+            action={
+              canWrite ? (
+                <Button type="button" onClick={openCreateModal} size="sm">
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Nova categoria</span>
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface-muted/50 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-border">
-                <tr>
-                  <th className="py-3 px-4 w-16">Ordem</th>
-                  <th className="py-3 px-4">Nome da Categoria</th>
-                  <th className="py-3 px-4">Slug</th>
-                  <th className="py-3 px-4">Produtos Vinculados</th>
-                  <th className="py-3 px-4">Situação</th>
-                  <th className="py-3 px-4 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {categories.map((c) => (
-                  <tr key={c.id} className="hover:bg-surface-muted/30 transition-colors">
-                    <td className="py-3 px-4 font-mono font-medium text-foreground-muted">
-                      #{c.sortOrder}
-                    </td>
+          <DataTable embedded ariaLabel="Categorias do catálogo">
+            <thead className="bg-surface-muted/60 text-foreground-muted font-mono uppercase text-[10px] tracking-wider border-b border-surface-border">
+              <tr>
+                <th scope="col" className="py-3 px-4 w-16">
+                  Ordem
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Nome da Categoria
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Endereço
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Produtos Vinculados
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Situação
+                </th>
+                <th scope="col" className="py-3 px-4 text-right">
+                  Ações
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border">
+              {categories.map((c) => (
+                <tr key={c.id} className="hover:bg-surface-muted/40 transition-colors">
+                  <td
+                    data-label="Ordem"
+                    className="py-3.5 px-4 font-mono font-medium text-foreground-muted tabular-nums"
+                  >
+                    #{c.sortOrder}
+                  </td>
 
-                    <td className="py-3 px-4">
-                      <div>
-                        <span className="font-semibold text-foreground text-sm">{c.name}</span>
-                        {c.description && (
-                          <p className="text-[11px] text-foreground-muted line-clamp-1">
-                            {c.description}
-                          </p>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-4 font-mono text-foreground-muted">
-                      /{c.slug}
-                    </td>
-
-                    <td className="py-3 px-4 font-mono">
-                      <span className="px-2 py-0.5 rounded-full bg-surface-muted border border-border text-[11px] font-semibold text-foreground">
-                        {c.productCount || 0} produtos
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                          c.isActive
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                            : "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20"
-                        }`}
-                      >
-                        {c.isActive ? "Ativa" : "Inativa"}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-4 text-right">
-                      {canWrite && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            onClick={() => openEditModal(c)}
-                            className="p-1.5 rounded-[6px] text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors"
-                            title="Editar Categoria"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(c)}
-                            className="p-1.5 rounded-[6px] text-foreground-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                            title="Excluir Categoria"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                  <td data-label="Nome da Categoria" className="py-3.5 px-4">
+                    <div>
+                      <span className="font-semibold text-foreground text-sm">{c.name}</span>
+                      {c.description && (
+                        <p className="text-[11px] text-foreground-muted line-clamp-1">
+                          {c.description}
+                        </p>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </td>
+
+                  <td data-label="Endereço" className="py-3.5 px-4 font-mono text-foreground-muted">
+                    /{c.slug}
+                  </td>
+
+                  <td data-label="Produtos Vinculados" className="py-3.5 px-4 font-mono tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-muted border border-surface-border text-[11px] font-semibold text-foreground">
+                      {c.productCount || 0}{" "}
+                      {(c.productCount || 0) === 1 ? "produto" : "produtos"}
+                    </span>
+                  </td>
+
+                  <td data-label="Situação" className="py-3.5 px-4">
+                    <StatusBadge
+                      status={c.isActive ? "active" : "expired"}
+                      label={c.isActive ? "Ativa" : "Inativa"}
+                    />
+                  </td>
+
+                  <td data-label="Ações" className="py-3.5 px-4 text-right">
+                    {canWrite && (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(c)}
+                          aria-label={`Editar categoria ${c.name}`}
+                          className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
+                        >
+                          <Edit className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(c)}
+                          aria-label={`Excluir categoria ${c.name}`}
+                          className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-xl text-foreground-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
         )}
       </div>
 
       {/* Modal Nativo <dialog> para Cadastro / Edição */}
       <dialog
         ref={dialogRef}
-        onClose={() => setIsModalOpen(false)}
-        className="rounded-[16px] bg-surface text-foreground border border-border p-6 shadow-xl backdrop:bg-black/60 max-w-md w-full"
+        aria-labelledby={modalTitleId}
+        {...({ closedby: loading ? "none" : "any" } as Record<string, string>)}
+        onCancel={(e) => {
+          if (loading) e.preventDefault();
+        }}
+        onClose={() => {
+          if (dialogRef.current) {
+            dialogRef.current.returnValue = "";
+          }
+          setIsModalOpen(false);
+        }}
+        onPointerDown={(e) => {
+          if (!loading && !("closedBy" in HTMLDialogElement.prototype)) {
+            pressedOutsideRef.current = isPointerOutsideModal(e);
+          }
+        }}
+        onPointerUp={(e) => {
+          if (
+            !loading &&
+            !("closedBy" in HTMLDialogElement.prototype) &&
+            pressedOutsideRef.current &&
+            isPointerOutsideModal(e)
+          ) {
+            setIsModalOpen(false);
+          }
+          pressedOutsideRef.current = false;
+        }}
+        className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-surface-elevated text-foreground border border-surface-border p-6 shadow-elevated backdrop:bg-black/60"
       >
-        <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-          <h2 className="text-base font-bold font-display text-foreground">
+        <div className="flex items-center justify-between border-b border-surface-border pb-3 mb-4">
+          <h2 id={modalTitleId} className="text-base font-bold font-display text-foreground">
             {editingCategory ? "Editar Categoria" : "Nova Categoria"}
           </h2>
           <button
+            type="button"
             onClick={() => setIsModalOpen(false)}
-            className="text-foreground-muted hover:text-foreground text-sm font-bold p-1"
+            disabled={loading}
+            aria-label="Fechar modal"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer"
           >
-            ✕
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="cat-modal-name" className="block text-xs font-semibold text-foreground mb-1">
-              Nome da Categoria *
-            </label>
-            <input
+            <Label htmlFor="cat-modal-name" required>
+              Nome da Categoria
+            </Label>
+            <Input
               id="cat-modal-name"
               type="text"
               required
+              autoFocus
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
               placeholder="Ex.: Moda Masculina"
-              className="w-full px-3 py-2 rounded-[8px] bg-background border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
             />
           </div>
 
           <div>
-            <label htmlFor="cat-modal-slug" className="block text-xs font-semibold text-foreground mb-1">
-              Slug da URL
-            </label>
-            <input
+            <Label htmlFor="cat-modal-slug">Endereço na vitrine</Label>
+            <Input
               id="cat-modal-slug"
               type="text"
               value={slug}
               onChange={(e) => setSlug(ProductInvariants.slugify(e.target.value))}
               placeholder="moda-masculina"
-              className="w-full px-3 py-2 rounded-[8px] bg-background border border-border font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="font-mono"
             />
           </div>
 
           <div>
-            <label htmlFor="cat-modal-desc" className="block text-xs font-semibold text-foreground mb-1">
-              Descrição
-            </label>
-            <textarea
+            <Label htmlFor="cat-modal-desc">Descrição</Label>
+            <Textarea
               id="cat-modal-desc"
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descrição breve..."
-              className="w-full px-3 py-2 rounded-[8px] bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+              placeholder="Descrição breve da coleção ou linha..."
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 items-end">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Ordem de Exibição
-              </label>
-              <input
+              <Label htmlFor="cat-modal-order">Ordem de exibição</Label>
+              <Input
+                id="cat-modal-order"
                 type="number"
                 min="0"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-[8px] bg-background border border-border text-xs text-foreground"
               />
             </div>
 
-            <div className="flex items-center pt-5">
+            <div className="flex items-center min-h-[44px]">
               <label className="inline-flex items-center gap-2 cursor-pointer text-xs">
                 <input
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
-                  className="rounded border-border"
+                  className="rounded border-surface-border accent-accent"
                 />
-                <span className="font-medium text-foreground">Categoria Ativa</span>
+                <span className="font-medium text-foreground">Categoria ativa</span>
               </label>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-            <button
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-surface-border">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setIsModalOpen(false)}
-              className="px-3.5 py-2 rounded-[8px] text-xs font-medium bg-surface-muted hover:bg-surface border border-border text-foreground transition-colors"
+              disabled={loading}
             >
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 rounded-[8px] text-xs font-semibold text-white transition-opacity disabled:opacity-50"
-              style={{ backgroundColor: "var(--t-fill, var(--accent))" }}
-            >
-              {loading ? "Salvando..." : editingCategory ? "Salvar" : "Criar Categoria"}
-            </button>
+            </Button>
+            <Button type="submit" size="sm" isLoading={loading} disabled={loading}>
+              {editingCategory ? "Salvar alterações" : "Criar categoria"}
+            </Button>
           </div>
         </form>
       </dialog>
+
+      <ConfirmationDialog
+        open={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={executeDelete}
+        isLoading={loading}
+        variant="danger"
+        title="Excluir categoria"
+        description={`Tem certeza de que deseja excluir a categoria "${pendingDelete?.name ?? ""}"? Os produtos vinculados permanecerão no catálogo sem esta marcação.`}
+        confirmLabel="Confirmar exclusão"
+      />
     </div>
   );
 }

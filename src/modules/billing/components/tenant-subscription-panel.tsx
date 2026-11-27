@@ -24,6 +24,9 @@ import {
   SUBSCRIPTION_STATUS_META,
 } from "../domain/billing-invariants";
 import type { TenantOwnerBillingView } from "../types/billing.types";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 const TONE_BADGE: Record<string, string> = {
   neutral: "bg-surface-muted text-foreground-muted border-surface-border",
@@ -259,9 +262,9 @@ export function TenantSubscriptionPanel({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="official-mp-authorize-link"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:brightness-105"
+                    className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105"
                   >
-                    <CreditCard className="w-3.5 h-3.5" />
+                    <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
                     Autorizar no Mercado Pago (Sandbox)
                   </a>
                 ) : (
@@ -269,9 +272,9 @@ export function TenantSubscriptionPanel({
                     type="button"
                     data-testid="toggle-payment-method-btn"
                     onClick={() => setShowCardForm((v) => !v)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:brightness-105 cursor-pointer"
+                    className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:brightness-105 cursor-pointer"
                   >
-                    <CreditCard className="w-3.5 h-3.5" />
+                    <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
                     {sub.authorizedAt
                       ? "Atualizar forma de pagamento"
                       : "Autorizar pagamento recorrente (Sandbox)"}
@@ -291,54 +294,56 @@ export function TenantSubscriptionPanel({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-foreground mb-1">
+                      <Label htmlFor="sub-card-brand" className="text-[11px] mb-1">
                         Bandeira (cartão de teste)
-                      </label>
-                      <select
+                      </Label>
+                      <Select
+                        id="sub-card-brand"
                         value={cardBrand}
                         onChange={(e) => setCardBrand(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-surface-border bg-background text-xs text-foreground"
                       >
                         <option value="Visa">Visa</option>
                         <option value="Mastercard">Mastercard</option>
                         <option value="Elo">Elo</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-foreground mb-1">
+                      <Label htmlFor="sub-card-last4" required className="text-[11px] mb-1">
                         Últimos 4 dígitos (token)
-                      </label>
-                      <input
+                      </Label>
+                      <Input
+                        id="sub-card-last4"
                         required
                         maxLength={4}
                         pattern="[0-9]{4}"
+                        inputMode="numeric"
                         value={cardLast4}
                         onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                        className="w-full px-3 py-2 rounded-lg border border-surface-border bg-background text-xs font-mono text-foreground"
+                        className="font-mono"
                       />
                     </div>
                     {!sub.authorizedAt && (
                       <div>
-                        <label className="block text-[11px] font-semibold text-foreground mb-1">
+                        <Label htmlFor="sub-accepted-by" required className="text-[11px] mb-1">
                           Responsável pelo aceite
-                        </label>
-                        <input
+                        </Label>
+                        <Input
+                          id="sub-accepted-by"
                           required
                           value={acceptedByName}
                           onChange={(e) => setAcceptedByName(e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg border border-surface-border bg-background text-xs text-foreground"
                         />
                       </div>
                     )}
                   </div>
                   {!sub.authorizedAt && (
-                    <label className="flex items-start gap-2 text-xs text-foreground-muted">
+                    <label className="flex items-start gap-2.5 text-xs text-foreground-muted cursor-pointer">
                       <input
                         type="checkbox"
                         required
                         checked={acceptTerms}
                         onChange={(e) => setAcceptTerms(e.target.checked)}
-                        className="mt-0.5"
+                        className="mt-0.5 rounded border-surface-border accent-accent"
                       />
                       <span>
                         Confirmo a autorização de cobrança recorrente mensal em modo Sandbox para o plano{" "}
@@ -350,7 +355,7 @@ export function TenantSubscriptionPanel({
                     <button
                       type="button"
                       onClick={() => setShowCardForm(false)}
-                      className="px-3 py-1.5 rounded-lg border border-surface-border bg-surface text-xs text-foreground cursor-pointer"
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-surface-border bg-surface text-xs text-foreground hover:bg-surface-muted cursor-pointer transition-colors"
                     >
                       Fechar
                     </button>
@@ -358,7 +363,7 @@ export function TenantSubscriptionPanel({
                       type="submit"
                       disabled={busy || (!sub.authorizedAt && !acceptTerms)}
                       data-testid="confirm-billing-auth-btn"
-                      className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:brightness-105 disabled:opacity-50 cursor-pointer"
                     >
                       {sub.authorizedAt ? "Salvar método de pagamento" : "Confirmar autorização"}
                     </button>
