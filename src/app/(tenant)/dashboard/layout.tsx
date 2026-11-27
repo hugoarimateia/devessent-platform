@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { SuspendedTenantState } from "@/components/ui/suspended-tenant-state";
 import { QuickTenantSwitcher } from "@/components/dashboard/quick-tenant-switcher";
 import { resolveWorkspaceSession } from "@/lib/workspace/workspace-context";
+import { DEVESSENT_PWA_METADATA } from "@/lib/pwa/pwa-metadata";
+
+export const metadata: Metadata = {
+  ...DEVESSENT_PWA_METADATA,
+};
 
 /**
  * Layout persistente da Área de Trabalho (/dashboard/**).

@@ -3,11 +3,16 @@ import { Space_Grotesk, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/googl
 import "./globals.css";
 import "../styles/platform-theme.css";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { PwaProvider } from "@/components/pwa/pwa-provider";
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0B0714" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F3FB" },
+  ],
 };
 
 const spaceGrotesk = Space_Grotesk({
@@ -32,8 +37,14 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevEssent Platform Core",
+  title: "DevEssent Platform",
   description: "Fundação SaaS Multiempresa da DevEssent",
+  icons: {
+    icon: {
+      url: "/images/brand/devessent-symbol-dark.png",
+      type: "image/png",
+    },
+  },
 };
 
 const themeInitScript = `
@@ -75,7 +86,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased selection:bg-accent/20 selection:text-foreground">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <PwaProvider>{children}</PwaProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

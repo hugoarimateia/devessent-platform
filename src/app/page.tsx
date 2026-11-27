@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginEntryView } from "@/components/auth/login-entry-view";
 import { sanitizeRedirectUrl } from "@/core/auth/validations/auth.schema";
+import { DEVESSENT_PWA_METADATA } from "@/lib/pwa/pwa-metadata";
 
 export const metadata: Metadata = {
+  ...DEVESSENT_PWA_METADATA,
   title: "DevEssent Platform | Acesso",
-  description: "Seu espaço para desenvolver, operar e evoluir na DevEssent Platform.",
+  description: "Sua plataforma para desenvolver, operar e evoluir.",
 };
 
 interface HomePageProps {

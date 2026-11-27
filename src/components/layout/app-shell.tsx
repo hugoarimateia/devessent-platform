@@ -10,6 +10,11 @@ import {
   NavigationProgressBar,
   RouteTransitionStage,
 } from "./navigation-transition";
+import {
+  PwaInstallHint,
+  PwaIosInstallDialog,
+  PwaUpdateToast,
+} from "@/components/pwa/pwa-ui";
 import { useTheme } from "@/components/theme/theme-provider";
 import { resolveTenantBrand } from "@/lib/theme/tenant-brand";
 import type { SessionUser } from "@/core/auth/types/auth.types";
@@ -135,6 +140,7 @@ export function AppShell({
 
           <div className="de-content relative z-10">
             <main id="main-content" className="de-content-inner">
+              <PwaInstallHint />
               <RouteTransitionStage>{children}</RouteTransitionStage>
             </main>
           </div>
@@ -149,6 +155,9 @@ export function AppShell({
           activeTenantId={activeTenantId}
           activeRole={activeRole}
         />
+
+        <PwaUpdateToast />
+        <PwaIosInstallDialog />
       </div>
     </NavigationProgressProvider>
   );

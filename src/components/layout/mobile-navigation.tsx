@@ -22,12 +22,14 @@ import {
   ClipboardList,
   CreditCard,
   Receipt,
+  Download,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { CompanyAvatar } from "@/components/ui/company-avatar";
 import { logoutAction } from "@/app/actions/auth.actions";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import {
   shouldPrefetchRoute,
   useNavigationProgress,
@@ -89,6 +91,15 @@ export function MobileNavigation({
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   const { pendingHref, startNavigation } = useNavigationProgress();
+  const {
+    isStandalone,
+    canInstallNative,
+    isIosInstallable,
+    isInstalling,
+    triggerInstall,
+    openIosGuide,
+  } = usePwa();
+  const showInstallOption = !isStandalone && (canInstallNative || isIosInstallable);
   const [isLoggingOut, startTransition] = React.useTransition();
 
   React.useEffect(() => {
@@ -357,6 +368,24 @@ export function MobileNavigation({
                 {user.email}
               </span>
             </div>
+            {showInstallOption && (
+              <button
+                type="button"
+                aria-disabled={isInstalling ? "true" : undefined}
+                onClick={() => {
+                  onClose();
+                  if (canInstallNative) {
+                    void triggerInstall();
+                  } else if (isIosInstallable) {
+                    openIosGuide();
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 min-h-[44px] rounded-[12px] border border-[var(--de-border-strong)] bg-[var(--de-surface-raised)] text-xs font-semibold text-[var(--de-text)] hover:border-[var(--de-accent)] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[var(--de-accent)]" aria-hidden="true" />
+                <span>Instalar aplicativo</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLogout}

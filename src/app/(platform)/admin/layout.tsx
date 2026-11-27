@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { resolveSessionUserCached } from "@/lib/workspace/workspace-context";
+import { DEVESSENT_PWA_METADATA } from "@/lib/pwa/pwa-metadata";
+
+export const metadata: Metadata = {
+  ...DEVESSENT_PWA_METADATA,
+};
 
 /**
  * Layout persistente da Administração Global (/admin/**).

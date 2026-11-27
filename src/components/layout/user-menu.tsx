@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, LogOut, Shield, Layers } from "lucide-react";
+import { ChevronDown, Download, LogOut, Shield, Layers } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth.actions";
 import { ROLE_DISPLAY_MAP } from "@/lib/theme/tenant-brand";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import type { SessionUser } from "@/core/auth/types/auth.types";
 
 interface UserMenuProps {
@@ -24,6 +25,15 @@ export function UserMenu({
   const [open, setOpen] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const {
+    isStandalone,
+    canInstallNative,
+    isIosInstallable,
+    isInstalling,
+    triggerInstall,
+    openIosGuide,
+  } = usePwa();
+  const showInstallOption = !isStandalone && (canInstallNative || isIosInstallable);
 
   const cleanName =
     user.fullName.replace(/\s*\([^)]*\)\s*/g, "").trim() || user.fullName;
@@ -136,6 +146,26 @@ export function UserMenu({
                 </>
               )}
             </Link>
+          )}
+
+          {showInstallOption && (
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled={isInstalling ? "true" : undefined}
+              onClick={() => {
+                setOpen(false);
+                if (canInstallNative) {
+                  void triggerInstall();
+                } else if (isIosInstallable) {
+                  openIosGuide();
+                }
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-surface-muted transition-colors text-left cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+              <span>Instalar aplicativo</span>
+            </button>
           )}
 
           <button
