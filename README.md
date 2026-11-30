@@ -1,8 +1,8 @@
 # DevEssent Platform
 
 > **Infraestrutura SaaS Multiempresa da DevEssent**  
-> **Baseline Técnica Consolidada:** `v1.0.0-rc.1` em preparação · Branch `chore/v1-technical-consolidation` (`e734b5d+`)  
-> **Ambiente Online de Staging:** `https://devessent-platform-staging.devessent.workers.dev`
+> **Baseline Técnica Consolidada:** Candidata `v1.0.0-rc.1` (Phase 01.1 concluída) · Branch `origin/chore/v1-technical-consolidation` (`e734b5d` código app + docs consolidados)  
+> **Ambiente Online de Staging:** `https://devessent-platform-staging.devessent.workers.dev` (Worker Version ID `0b118f44-ce50-40d2-b8b2-28d1219b0dcb`)
 
 ---
 
@@ -70,7 +70,7 @@ Para o procedimento completo passo a passo de **deploy manual em Staging** e **r
 
 ### Consolidação V1.0, Inventário & Roadmap
 - **[CHANGELOG.md](./CHANGELOG.md)** — Histórico verificado de entregas, versionamento semântico (`v1.0.0-rc.1`) e correlação Git / Cloudflare / SW.
-- **[TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)** — Débitos técnicos classificados (inclui diagnóstico do bloqueio de teste em `billing-supabase-security.test.ts`).
+- **[TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)** — Débitos técnicos classificados (inclui regularização do **TD-01** na Phase 01.1 e auditoria complementar de dependências).
 - **[Inventário Funcional Completo](./docs/roadmap/FUNCTIONAL_INVENTORY.md)** — Mapa completo por módulo, rota, tabela, papel e estado objetivo.
 - **[Roadmap Oficial & Diagnóstico Payment Hub](./docs/roadmap/PRODUCT_ROADMAP.md)** — Fases 0 a 8 e auditoria preparatória da próxima fase.
 
@@ -87,6 +87,8 @@ Para o procedimento completo passo a passo de **deploy manual em Staging** e **r
 
 ---
 
-## 6. Próxima Etapa do Roadmap
+## 6. Estado da Baseline & Próxima Etapa do Roadmap
 
-Após aprovação das autorizações pendentes da Fase 1 (regularização do usuário de testes para `billing-supabase-security.test.ts`, backup remoto no GitHub privado, homologação física do PWA e criação da tag `v1.0.0-rc.1`), o próximo ciclo de engenharia será a **Fase 2 — DevEssent Payment Hub** ([ver diagnóstico preparatório](./docs/roadmap/PRODUCT_ROADMAP.md#2-auditoria-preparat%C3%B3ria-para-o-devessent-payment-hub-fase-2)).
+- **Conta QA Staging (`TD-01` resolvido):** os testes automatizados em Staging utilizam a conta dedicada `qa.admin@devessent-demo.com` (escopo exclusivo em Staging `auebnppzxcvtaaqqlbts`, sem acesso à conta pessoal do proprietário e sem exposição de senha no repositório — credencial armazenada localmente no vault gitignored `local-test/staging/.credentials.staging.local.json`).
+- **Suíte Verificada (`Phase 01.1`):** `check:project`, `typecheck`, `eslint src/` (`0` erros/warnings), `143` testes unitários, `6/6` testes reais de integração em Staging (`billing-supabase-security.test.ts` 2/2 + `retail-payments-supabase-staging.test.ts` 4/4), `build:staging`, `cf:build:staging` e suítes QA Playwright aprovados.
+- **Próximo Ciclo:** após homologação física do PWA pelo proprietário (`TD-06`) e confirmação para publicar a tag `v1.0.0-rc.1`, iniciar a **Fase 2 — DevEssent Payment Hub** ([ver diagnóstico preparatório](./docs/roadmap/PRODUCT_ROADMAP.md#2-auditoria-preparat%C3%B3ria-para-o-devessent-payment-hub-fase-2)).

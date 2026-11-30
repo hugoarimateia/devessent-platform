@@ -1,6 +1,6 @@
 # Roadmap Oficial do Produto & Diagnóstico Preparatório (Payment Hub)
 
-> **Baseline atual:** Final da Fase 1 — `chore/v1-technical-consolidation` (`v1.0.0-rc.1` em preparação)  
+> **Baseline atual:** Final da Phase 01.1 — `origin/chore/v1-technical-consolidation` (candidata `v1.0.0-rc.1` aguardando confirmação final pós-homologação física PWA)  
 > **Regra de escopo:** As fases 2 a 8 listadas abaixo representam trabalho futuro **ainda não implementado**.
 
 ---
@@ -14,10 +14,11 @@
 - Final Visual Polish & Commercial UI Maturity — `797450c`.
 - Hotfix Crítico de Inputs Monetários (`CurrencyInput` + parser inteiro `BigInt`) — `e734b5d`.
 
-### Fase 1 — Technical Consolidation & Stable Baseline V1.0 *(Em Conclusão / Atual)*
-- Auditoria de Git, branches, segredos, dependências e Cloudflare Workers Staging (`chore/v1-technical-consolidation`).
+### Fase 1 — Technical Consolidation & Stable Baseline V1.0 *(Finalizada na Phase 01.1; Tag RC1 Aguarda Confirmação)*
+- Auditoria de Git, branches, segredos, dependências e Cloudflare Workers Staging (`origin/chore/v1-technical-consolidation`).
 - Consolidação documental central (`README.md`, `CHANGELOG.md`, `TECHNICAL_DEBT.md`, `docs/roadmap/*`, `docs/operations/*`).
-- Regularização da suíte `billing-supabase-security.test.ts` (após autorização do usuário de teste dedicado), homologação física do PWA pelo proprietário, backup remoto privado no GitHub e tag candidata `v1.0.0-rc.1`.
+- Regularização da conta QA dedicada (`qa.admin@devessent-demo.com`), aprovação integral das suítes (`143` unitários, `6/6` integração real Staging, `5` suítes QA Playwright), backup remoto no GitHub (`origin/chore/v1-technical-consolidation`) e preparação da tag candidata `v1.0.0-rc.1` (criação/publicação condicionada à homologação física PWA `TD-06` e confirmação final do proprietário).
+- Critério de entrada verificado para a Fase 2: **nenhuma vulnerabilidade crítica/alta explorável em runtime bloqueia o início do Payment Hub**; todos os novos schemas Zod da Fase 2 deverão declarar limites `.max()` explícitos em coleções (`TD-02`).
 
 ### Fase 2 — DevEssent Payment Hub *(Próxima Fase — Planejada)*
 - Arquitetura unificada para conexão de contas comerciais dos lojistas.
