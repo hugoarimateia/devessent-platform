@@ -1,4 +1,6 @@
 import type { Database } from "@/types/database.types";
+import type { PaymentProviderCapabilities } from "../payments/payment-capabilities";
+import type { InterestPayerPolicy } from "../payments/payment-routing";
 
 export type RetailStoreRow = Database["public"]["Tables"]["retail_stores"]["Row"];
 export type RetailCategoryRow = Database["public"]["Tables"]["retail_categories"]["Row"];
@@ -382,11 +384,14 @@ export type RetailPaymentProviderName = "mercado_pago" | "xampp_sandbox";
 
 export type RetailPaymentEnvironment = "sandbox";
 
+export type RetailPaymentConnectionMode = "manual" | "oauth";
+
 export type RetailPaymentConnectionStatus =
   | "connected"
   | "disconnected"
   | "expired"
-  | "error";
+  | "error"
+  | "archived";
 
 export type RetailPaymentStatus =
   | "not_started"
@@ -426,6 +431,10 @@ export interface RetailPaymentConnectionSummary {
   provider: RetailPaymentProviderName;
   environment: RetailPaymentEnvironment;
   status: RetailPaymentConnectionStatus;
+  connectionMode?: RetailPaymentConnectionMode;
+  keyVersion?: number;
+  keyId?: string;
+  capabilities?: PaymentProviderCapabilities;
   sellerAccountId: string | null;
   sellerAccountLabel: string | null;
   publicKey: string | null;
@@ -433,6 +442,25 @@ export interface RetailPaymentConnectionSummary {
   connectedAt: string | null;
   disconnectedAt: string | null;
   lastVerifiedAt: string | null;
+  lastErrorCode?: string | null;
+  archivedAt?: string | null;
+}
+
+export interface RetailPaymentRoutingConfigSummary {
+  id: string | null;
+  tenantId: string;
+  storeId: string;
+  environment: RetailPaymentEnvironment;
+  pixConnectionId: string | null;
+  cardConnectionId: string | null;
+  hostedCheckoutConnectionId: string | null;
+  pixEnabled: boolean;
+  cardEnabled: boolean;
+  hostedCheckoutEnabled: boolean;
+  maxInstallments: number;
+  interestPayerPolicy: InterestPayerPolicy;
+  installmentsWithoutInterestMax: number;
+  updatedAt: string | null;
 }
 
 export interface RetailPayment {

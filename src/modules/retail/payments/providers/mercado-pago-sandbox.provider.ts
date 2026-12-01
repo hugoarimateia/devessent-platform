@@ -2,18 +2,26 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { ForbiddenError, ValidationError } from "@/core/errors/app-error";
 import { PAYMENT_METHOD_LABELS, PaymentInvariants } from "../../domain/payment-invariants";
 import type { RetailPaymentMethod, RetailPaymentStatus } from "../../types/retail.types";
+import {
+  MERCADO_PAGO_CAPABILITY_PROFILE,
+  type PaymentProviderCapabilities,
+  type ProviderCapabilityProfile,
+} from "../payment-capabilities";
 import type {
   AuthoritativeTransactionRecord,
   ConfirmedRefundRecord,
+  ConnectionVerificationResult,
   CreatePaymentSessionInput,
   CreatedPaymentSession,
   RequestRefundInput,
   RetailPaymentProvider,
+  TestConnectionInput,
   ValidatedWebhookNotification,
   ValidateWebhookNotificationInput,
 } from "../payment-provider.interface";
 
 const MP_API_BASE_URL = "https://api.mercadopago.com";
+const MP_FETCH_TIMEOUT_MS = 10_000;
 
 /**
  * Registro em memória para sessões/transações determinísticas quando o estabelecimento
@@ -120,6 +128,112 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
   public readonly providerName = "mercado_pago" as const;
   public readonly environment = "sandbox" as const;
 
+  public getCapabilities(): PaymentProviderCapabilities {
+    return MERCADO_PAGO_CAPABILITY_PROFILE.implemented;
+  }
+
+  public getCapabilityProfile(): ProviderCapabilityProfile {
+    return MERCADO_PAGO_CAPABILITY_PROFILE;
+  }
+
+  /**
+   * Teste nao-financeiro de conectividade e titularidade da conta vendedora (§9).
+   * Nunca executa cobrancas ou estornos de teste.
+   */
+  public async testConnection(
+    input: TestConnectionInput
+  ): Promise<ConnectionVerificationResult> {
+    PaymentInvariants.assertSandboxOnlyMode(input.environment, input.sellerAccessToken);
+    const checkedAt = new Date().toISOString();
+
+    if (isSimulatedMercadoPagoToken(input.sellerAccessToken)) {
+      return {
+        ok: true,
+        provider: "mercado_pago",
+        environment: "sandbox",
+        verifiedSellerAccountId: input.sellerAccountId,
+        accountMode: "simulated_sandbox",
+        checkedAt,
+        errorCode: null,
+        message: "Conexao Sandbox deterministica verificada sem movimentacao financeira.",
+      };
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(`${MP_API_BASE_URL}/users/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${input.sellerAccessToken}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
+      });
+    } catch {
+      return {
+        ok: false,
+        provider: "mercado_pago",
+        environment: "sandbox",
+        verifiedSellerAccountId: null,
+        accountMode: "official_sandbox",
+        checkedAt,
+        errorCode: "PROVIDER_TIMEOUT_OR_NETWORK",
+        message: "Tempo limite ou erro de rede ao consultar titularidade no Mercado Pago.",
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        provider: "mercado_pago",
+        environment: "sandbox",
+        verifiedSellerAccountId: null,
+        accountMode: "official_sandbox",
+        checkedAt,
+        errorCode: `HTTP_${res.status}`,
+        message: `Mercado Pago recusou a verificacao de credencial (HTTP ${res.status}).`,
+      };
+    }
+
+    const userMe = (await res.json()) as {
+      id?: number | string;
+      site_id?: string;
+      tags?: string[];
+    };
+
+    const isTestUser = Array.isArray(userMe.tags) && userMe.tags.includes("test_user");
+    if (!isTestUser || userMe.site_id !== "MLB") {
+      throw new ForbiddenError(
+        "FAIL-CLOSED: A conta Mercado Pago informada nao corresponde a um usuario de teste MLB Sandbox valido."
+      );
+    }
+
+    const remoteId = userMe.id !== undefined ? String(userMe.id) : "";
+    if (!remoteId || remoteId !== String(input.sellerAccountId)) {
+      return {
+        ok: false,
+        provider: "mercado_pago",
+        environment: "sandbox",
+        verifiedSellerAccountId: remoteId || null,
+        accountMode: "official_sandbox",
+        checkedAt,
+        errorCode: "SELLER_ACCOUNT_MISMATCH",
+        message: "O identificador da conta Mercado Pago diverge da conta configurada na conexao.",
+      };
+    }
+
+    return {
+      ok: true,
+      provider: "mercado_pago",
+      environment: "sandbox",
+      verifiedSellerAccountId: remoteId,
+      accountMode: "official_sandbox",
+      checkedAt,
+      errorCode: null,
+      message: "Conta de teste Mercado Pago Sandbox (MLB) verificada via /users/me.",
+    };
+  }
+
   /**
    * Registra/atualiza transação simulada determinística no modo Sandbox de homologação.
    */
@@ -213,6 +327,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         "X-Idempotency-Key": input.idempotencyKey,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -303,6 +418,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
           Authorization: `Bearer ${params.sellerAccessToken}`,
           "Content-Type": "application/json",
         },
+        signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
       }
     );
 
@@ -415,11 +531,13 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       if (k === "v1" && v) v1Value = v.trim();
     }
 
-    if (!tsValue || !v1Value || !/^\d+$/.test(tsValue) || !/^[0-9a-f]{64}$/i.test(v1Value)) {
+    if (!tsValue || !v1Value || !/^\d{10,13}$/.test(tsValue) || !/^[0-9a-f]{64}$/i.test(v1Value)) {
       throw new ForbiddenError("Formato do cabeçalho x-signature inválido.");
     }
 
-    const tsSeconds = Number(tsValue);
+    const rawTsNum = Number(tsValue);
+    const tsSeconds =
+      tsValue.length === 13 ? Math.floor(rawTsNum / 1000) : rawTsNum;
     const nowSeconds = input.nowTimestampSeconds ?? Math.floor(Date.now() / 1000);
     const maxSkew = input.maxSkewSeconds ?? 300;
 
@@ -429,7 +547,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       );
     }
 
-    const manifest = `id:${dataIdRaw.toLowerCase()};request-id:${xRequestId};ts:${tsSeconds};`;
+    const manifest = `id:${dataIdRaw.toLowerCase()};request-id:${xRequestId};ts:${tsValue};`;
     const expectedHmac = createHmac("sha256", input.webhookSecret)
       .update(manifest)
       .digest("hex");
@@ -479,6 +597,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ status: "cancelled" }),
+        signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
       }
     );
 
@@ -549,6 +668,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
           "X-Idempotency-Key": input.idempotencyKey,
         },
         body: JSON.stringify(bodyPayload),
+        signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
       }
     );
 
@@ -623,6 +743,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         Authorization: `Bearer ${params.sellerAccessToken}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(MP_FETCH_TIMEOUT_MS),
     });
 
     if (!res.ok) return null;

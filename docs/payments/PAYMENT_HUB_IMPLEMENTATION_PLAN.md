@@ -1,7 +1,6 @@
 # Plano de Evolução de Banco de Dados & Subfases 02.2 a 02.7
 
-> **Subfase:** `02.1` — Proposta de Schema/RLS (NÃO executada) e Roadmap Executivo da Fase 2 (`§28`, `§31`)  
-> **Restrição (§28):** Nenhuma migration SQL foi criada ou executada nesta subfase.
+> **Subfase:** `02.1` (Plano) → **`02.2` Concluída em Código Local (`20260301000016` Expand + `20260301000017` Contract criadas e aguardando autorização para aplicação em Staging)**
 
 ---
 

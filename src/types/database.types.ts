@@ -2901,12 +2901,18 @@ export type Database = {
       retail_payment_connections: {
         Row: {
           access_token_encrypted: string | null
+          archived_at: string | null
+          capabilities_snapshot: Json
           connected_at: string | null
+          connection_mode: string
           connected_by_user_id: string | null
           created_at: string
           disconnected_at: string | null
           environment: string
           id: string
+          key_id: string
+          key_version: number
+          last_error_code: string | null
           last_verified_at: string | null
           metadata: Json
           provider: string
@@ -2924,12 +2930,18 @@ export type Database = {
         }
         Insert: {
           access_token_encrypted?: string | null
+          archived_at?: string | null
+          capabilities_snapshot?: Json
           connected_at?: string | null
+          connection_mode?: string
           connected_by_user_id?: string | null
           created_at?: string
           disconnected_at?: string | null
           environment?: string
           id?: string
+          key_id?: string
+          key_version?: number
+          last_error_code?: string | null
           last_verified_at?: string | null
           metadata?: Json
           provider: string
@@ -2947,12 +2959,18 @@ export type Database = {
         }
         Update: {
           access_token_encrypted?: string | null
+          archived_at?: string | null
+          capabilities_snapshot?: Json
           connected_at?: string | null
+          connection_mode?: string
           connected_by_user_id?: string | null
           created_at?: string
           disconnected_at?: string | null
           environment?: string
           id?: string
+          key_id?: string
+          key_version?: number
+          last_error_code?: string | null
           last_verified_at?: string | null
           metadata?: Json
           provider?: string
@@ -2989,6 +3007,71 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "tenants"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      retail_payment_routing_configs: {
+        Row: {
+          card_connection_id: string | null
+          card_enabled: boolean
+          created_at: string
+          environment: string
+          hosted_checkout_connection_id: string | null
+          hosted_checkout_enabled: boolean
+          id: string
+          installments_without_interest_max: number
+          interest_payer_policy: string
+          max_installments: number
+          pix_connection_id: string | null
+          pix_enabled: boolean
+          store_id: string
+          tenant_id: string
+          updated_at: string
+          updated_by_user_id: string | null
+        }
+        Insert: {
+          card_connection_id?: string | null
+          card_enabled?: boolean
+          created_at?: string
+          environment?: string
+          hosted_checkout_connection_id?: string | null
+          hosted_checkout_enabled?: boolean
+          id?: string
+          installments_without_interest_max?: number
+          interest_payer_policy?: string
+          max_installments?: number
+          pix_connection_id?: string | null
+          pix_enabled?: boolean
+          store_id: string
+          tenant_id: string
+          updated_at?: string
+          updated_by_user_id?: string | null
+        }
+        Update: {
+          card_connection_id?: string | null
+          card_enabled?: boolean
+          created_at?: string
+          environment?: string
+          hosted_checkout_connection_id?: string | null
+          hosted_checkout_enabled?: boolean
+          id?: string
+          installments_without_interest_max?: number
+          interest_payer_policy?: string
+          max_installments?: number
+          pix_connection_id?: string | null
+          pix_enabled?: boolean
+          store_id?: string
+          tenant_id?: string
+          updated_at?: string
+          updated_by_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_retail_payment_routing_store"
+            columns: ["store_id", "tenant_id"]
+            isOneToOne: true
+            referencedRelation: "retail_stores"
+            referencedColumns: ["id", "tenant_id"]
           },
         ]
       }
@@ -3904,6 +3987,15 @@ export type Database = {
         }
         Returns: Json
       }
+      deactivate_retail_payment_connection_tx: {
+        Args: {
+          p_actor_user_id?: string
+          p_connection_id: string
+          p_mode: string
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       get_public_storefront: {
         Args: { p_slug: string }
         Returns: {
@@ -3952,6 +4044,80 @@ export type Database = {
           check_user_id: string
         }
         Returns: boolean
+      }
+      get_retail_payment_routing_config: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          card_connection_id: string | null
+          card_enabled: boolean
+          environment: string
+          hosted_checkout_connection_id: string | null
+          hosted_checkout_enabled: boolean
+          id: string
+          installments_without_interest_max: number
+          interest_payer_policy: string
+          max_installments: number
+          pix_connection_id: string | null
+          pix_enabled: boolean
+          store_id: string
+          tenant_id: string
+          updated_at: string
+        }[]
+      }
+      list_retail_payment_connections_summary: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          archived_at: string | null
+          capabilities_snapshot: Json
+          connected_at: string | null
+          connection_mode: string
+          disconnected_at: string | null
+          environment: string
+          id: string
+          key_id: string
+          key_version: number
+          last_error_code: string | null
+          last_verified_at: string | null
+          provider: string
+          public_key: string | null
+          seller_account_id: string | null
+          seller_account_label: string | null
+          status: string
+          store_id: string
+          tenant_id: string
+          token_expires_at: string | null
+        }[]
+      }
+      upsert_retail_payment_routing_config: {
+        Args: {
+          p_actor_user_id?: string
+          p_card_connection_id?: string | null
+          p_card_enabled?: boolean
+          p_hosted_checkout_connection_id?: string | null
+          p_hosted_checkout_enabled?: boolean
+          p_installments_without_interest_max?: number
+          p_interest_payer_policy?: string
+          p_max_installments?: number
+          p_pix_connection_id?: string | null
+          p_pix_enabled?: boolean
+          p_tenant_id: string
+        }
+        Returns: {
+          card_connection_id: string | null
+          card_enabled: boolean
+          environment: string
+          hosted_checkout_connection_id: string | null
+          hosted_checkout_enabled: boolean
+          id: string
+          installments_without_interest_max: number
+          interest_payer_policy: string
+          max_installments: number
+          pix_connection_id: string | null
+          pix_enabled: boolean
+          store_id: string
+          tenant_id: string
+          updated_at: string
+        }
       }
       is_platform_admin: { Args: { check_user_id: string }; Returns: boolean }
       is_retail_active: { Args: { p_tenant_id: string }; Returns: boolean }

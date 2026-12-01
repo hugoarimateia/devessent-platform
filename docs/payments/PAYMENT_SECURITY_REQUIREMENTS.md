@@ -1,6 +1,6 @@
 # Requisitos de Segurança Financeira, Zod/TD-02, PWA e Ambientes
 
-> **Subfase:** `02.1` — Governança Criptográfica, Validação, PWA e Ambientes (`§16`, `§25`, `§26`, `§27`)
+> **Subfases:** `02.1` (Auditoria) → **`02.2` (Hardening Core Implementado em `payment-crypto.ts` e `payment-payload-guard.ts`)**
 
 ---
 

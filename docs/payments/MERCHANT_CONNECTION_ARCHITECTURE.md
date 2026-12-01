@@ -1,7 +1,6 @@
 # Arquitetura de Conexão de Contas Financeiras do Lojista
 
-> **Subfase:** `02.1` — Especificação de Onboarding Financeiro, RBAC e Roteamento (`§8`, `§17`)  
-> **Princípio:** Somente o proprietário autorizado (`owner`, além do `platform_admin` para suporte/Staging) conecta a conta financeira de sua própria loja; cada pagamento grava imutavelmente a conexão que o processou.
+> **Subfases:** `02.1` (Especificação) → **`02.2` (RBAC `owner`, múltiplas conexões no schema `000016`/`000017`, `testConnection()`, desativação/arquivamento e `retail_payment_routing_configs` implementados; OAuth PKCE UI previsto para `02.3`)**
 
 ---
 

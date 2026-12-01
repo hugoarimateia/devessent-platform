@@ -14,6 +14,9 @@ export type RetailOperation =
   | "view_retail_payments"
   | "manage_retail_payments"
   | "manage_payment_connections"
+  | "view_payment_connections"
+  | "manage_store_payment_connections"
+  | "manage_payment_routing"
   | "manage_storefront_design";
 
 export const RETAIL_PERMISSION_MATRIX: Record<RetailOperation, RoleOrAdmin[]> = {
@@ -30,8 +33,12 @@ export const RETAIL_PERMISSION_MATRIX: Record<RetailOperation, RoleOrAdmin[]> = 
   // Gestão financeira e acompanhamento de recebimentos do estabelecimento (staff bloqueado)
   view_retail_payments: ["platform_admin", "owner", "manager"],
   manage_retail_payments: ["platform_admin", "owner", "manager"],
-  // Configuração técnica de credenciais/conexão de gateway do lojista restrita à equipe DevEssent (§4)
+  // Provisionamento técnico administrativo legado (/admin/sites — exclusivo DevEssent)
   manage_payment_connections: ["platform_admin"],
+  // Payment Hub Core (§17): owner gerencia conexões/roteamento da própria loja; manager apenas consulta resumo
+  view_payment_connections: ["platform_admin", "owner", "manager"],
+  manage_store_payment_connections: ["platform_admin", "owner"],
+  manage_payment_routing: ["platform_admin", "owner"],
   // Exclusivo da equipe técnica DevEssent (template, paleta, hero e estrutura visual do site)
   manage_storefront_design: ["platform_admin"],
 };

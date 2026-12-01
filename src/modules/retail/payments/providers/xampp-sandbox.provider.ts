@@ -1,16 +1,23 @@
 import { randomUUID } from "crypto";
 import { PAYMENT_METHOD_LABELS, PaymentInvariants } from "../../domain/payment-invariants";
 import {
+  XAMPP_SANDBOX_CAPABILITY_PROFILE,
+  type PaymentProviderCapabilities,
+  type ProviderCapabilityProfile,
+} from "../payment-capabilities";
+import {
   buildMercadoPagoWebhookSignature,
   MercadoPagoSandboxProvider,
 } from "./mercado-pago-sandbox.provider";
 import type {
   AuthoritativeTransactionRecord,
   ConfirmedRefundRecord,
+  ConnectionVerificationResult,
   CreatePaymentSessionInput,
   CreatedPaymentSession,
   RequestRefundInput,
   RetailPaymentProvider,
+  TestConnectionInput,
   ValidatedWebhookNotification,
   ValidateWebhookNotificationInput,
 } from "../payment-provider.interface";
@@ -24,6 +31,36 @@ export class XamppSandboxPaymentProvider implements RetailPaymentProvider {
   public readonly providerName = "xampp_sandbox" as const;
   public readonly environment = "sandbox" as const;
   private readonly delegate = new MercadoPagoSandboxProvider();
+
+  public getCapabilities(): PaymentProviderCapabilities {
+    return XAMPP_SANDBOX_CAPABILITY_PROFILE.implemented;
+  }
+
+  public getCapabilityProfile(): ProviderCapabilityProfile {
+    return XAMPP_SANDBOX_CAPABILITY_PROFILE;
+  }
+
+  public async testConnection(
+    input: TestConnectionInput
+  ): Promise<ConnectionVerificationResult> {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "VIOLAÇÃO DE AMBIENTE: Provedor XAMPP Sandbox é estritamente proibido em produção."
+      );
+    }
+    PaymentInvariants.assertSandboxOnlyMode(input.environment, input.sellerAccessToken);
+
+    return {
+      ok: true,
+      provider: "xampp_sandbox",
+      environment: "sandbox",
+      verifiedSellerAccountId: input.sellerAccountId,
+      accountMode: "simulated_sandbox",
+      checkedAt: new Date().toISOString(),
+      errorCode: null,
+      message: "Conexão local XAMPP Sandbox verificada sem cobranças reais.",
+    };
+  }
 
   public async createPaymentSession(
     input: CreatePaymentSessionInput

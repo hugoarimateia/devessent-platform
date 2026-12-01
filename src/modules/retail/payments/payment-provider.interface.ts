@@ -1,9 +1,25 @@
+import { ValidationError } from "@/core/errors/app-error";
 import type {
   RetailPaymentEnvironment,
   RetailPaymentMethod,
   RetailPaymentProviderName,
   RetailPaymentStatus,
 } from "../types/retail.types";
+import type {
+  PaymentProviderCapabilities,
+  ProviderCapabilityProfile,
+} from "./payment-capabilities";
+
+export class ProviderCapabilityNotImplementedError extends ValidationError {
+  public readonly code = "CAPABILITY_NOT_IMPLEMENTED";
+
+  constructor(providerName: string, capability: string) {
+    super(
+      `CAPABILITY_NOT_IMPLEMENTED: O provedor '${providerName}' nao possui implementacao operacional para '${capability}' nesta fase.`
+    );
+    this.name = "ProviderCapabilityNotImplementedError";
+  }
+}
 
 export interface PaymentSessionLineItem {
   id: string;
@@ -42,6 +58,91 @@ export interface CreatedPaymentSession {
   externalReference: string;
   checkoutUrl: string;
   expiresAt: string;
+  rawMetadata: Record<string, unknown>;
+}
+
+export interface TestConnectionInput {
+  tenantId: string;
+  storeId: string;
+  connectionId: string;
+  sellerAccountId: string;
+  sellerAccessToken: string;
+  environment: RetailPaymentEnvironment;
+}
+
+export interface ConnectionVerificationResult {
+  ok: boolean;
+  provider: RetailPaymentProviderName;
+  environment: RetailPaymentEnvironment;
+  verifiedSellerAccountId: string | null;
+  accountMode: "simulated_sandbox" | "official_sandbox" | "production";
+  checkedAt: string;
+  errorCode: string | null;
+  message: string;
+}
+
+export interface CreatePixChargeInput {
+  tenantId: string;
+  storeId: string;
+  connectionId: string;
+  orderId: string;
+  orderNumber: string;
+  externalReference: string;
+  sellerAccountId: string;
+  sellerAccessToken: string;
+  currency: string;
+  amountCents: number;
+  payerName: string;
+  payerEmail?: string | null;
+  webhookUrl?: string | null;
+  expiresAt: string;
+  idempotencyKey: string;
+}
+
+export interface CreatedPixCharge {
+  provider: RetailPaymentProviderName;
+  environment: RetailPaymentEnvironment;
+  externalPaymentId: string;
+  externalReference: string;
+  qrCodePayload: string;
+  qrCodeBase64?: string | null;
+  qrCodeImageUrl?: string | null;
+  expiresAt: string;
+  status: RetailPaymentStatus;
+  rawMetadata: Record<string, unknown>;
+}
+
+export interface CreateCardChargeInput {
+  tenantId: string;
+  storeId: string;
+  connectionId: string;
+  orderId: string;
+  orderNumber: string;
+  externalReference: string;
+  sellerAccountId: string;
+  sellerAccessToken: string;
+  currency: string;
+  amountCents: number;
+  installments: number;
+  cardToken: string;
+  paymentMethodId?: string | null;
+  payerName: string;
+  payerEmail?: string | null;
+  webhookUrl?: string | null;
+  idempotencyKey: string;
+}
+
+export interface CreatedCardCharge {
+  provider: RetailPaymentProviderName;
+  environment: RetailPaymentEnvironment;
+  externalPaymentId: string;
+  externalReference: string;
+  status: RetailPaymentStatus;
+  requiresAction?: boolean;
+  nextActionUrl?: string | null;
+  cardBrand?: string | null;
+  cardLast4?: string | null;
+  installments: number;
   rawMetadata: Record<string, unknown>;
 }
 
@@ -101,19 +202,44 @@ export interface ConfirmedRefundRecord {
 }
 
 /**
- * Contrato independente de fornecedor para gateways de pagamento do DevEssent Retail (§3).
+ * Contrato independente de fornecedor para gateways de pagamento do DevEssent Retail (§3, §9).
  */
 export interface RetailPaymentProvider {
   readonly providerName: RetailPaymentProviderName;
   readonly environment: RetailPaymentEnvironment;
 
   /**
-   * 1. Criar sessão hospedada de pagamento (ex.: Checkout Pro preference).
+   * 0a. Capacidades efetivamente implementadas pelo adapter atual.
+   */
+  getCapabilities(): PaymentProviderCapabilities;
+
+  /**
+   * 0b. Perfil completo diferenciando capacidades teoricas vs implementadas.
+   */
+  getCapabilityProfile(): ProviderCapabilityProfile;
+
+  /**
+   * 0c. Teste nao-financeiro de conectividade/titularidade (sem cobrancas de teste).
+   */
+  testConnection(input: TestConnectionInput): Promise<ConnectionVerificationResult>;
+
+  /**
+   * 1. Criar sessao hospedada de pagamento (ex.: Checkout Pro preference).
    */
   createPaymentSession(input: CreatePaymentSessionInput): Promise<CreatedPaymentSession>;
 
   /**
-   * 2. Consultar status e obter informações autoritativas da transação diretamente no provedor.
+   * 1b. Contrato futuro de cobranca Pix transparente (opcional, sujeito a capacidade).
+   */
+  createPixCharge?(input: CreatePixChargeInput): Promise<CreatedPixCharge>;
+
+  /**
+   * 1c. Contrato futuro de cobranca Cartao tokenizado (opcional, sujeito a capacidade).
+   */
+  createCardCharge?(input: CreateCardChargeInput): Promise<CreatedCardCharge>;
+
+  /**
+   * 2. Consultar status e obter informacoes autoritativas da transacao diretamente no provedor.
    */
   getTransaction(params: {
     externalPaymentId: string;
@@ -122,14 +248,14 @@ export interface RetailPaymentProvider {
   }): Promise<AuthoritativeTransactionRecord>;
 
   /**
-   * 3. Validar notificação de webhook assinada (HMAC-SHA256 + janela anti-replay).
+   * 3. Validar notificacao de webhook assinada (HMAC-SHA256 + janela anti-replay).
    */
   validateWebhookNotification(
     input: ValidateWebhookNotificationInput
   ): ValidatedWebhookNotification;
 
   /**
-   * 4. Cancelar cobrança pendente no provedor quando suportado.
+   * 4. Cancelar cobranca pendente no provedor quando suportado.
    */
   cancelPayment(params: {
     externalPaymentId: string;
@@ -142,7 +268,7 @@ export interface RetailPaymentProvider {
   requestRefund(input: RequestRefundInput): Promise<ConfirmedRefundRecord>;
 
   /**
-   * 6. Reconciliar pagamento buscando por referência externa ou ID da transação no provedor.
+   * 6. Reconciliar pagamento buscando por referencia externa ou ID da transacao no provedor.
    */
   reconcilePayment(params: {
     externalPaymentId?: string | null;

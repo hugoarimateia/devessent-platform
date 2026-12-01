@@ -1,7 +1,7 @@
 # Inventário Funcional Completo — DevEssent Platform
 
-> **Base auditada:** Branch `chore/v1-technical-consolidation` (código app `e734b5d` + regularização QA Phase 01.1)  
-> **Critério de classificação:** Estados objetivos baseados estritamente em código-fonte, rotas, migrations (`000001`–`000015`) e testes executados (`143` unitários + `6/6` integração Staging + `5` suítes QA Playwright aprovadas) — sem estimativas percentuais arbitrárias.
+> **Base auditada:** Branch `feat/payment-hub-core` (Phase `02.2`, derivada de `chore/v1-technical-consolidation` / `cf5a41b`)  
+> **Critério de classificação:** Estados objetivos baseados estritamente em código-fonte, rotas, migrations (`000001`–`000017`, com `000016`/`000017` aguardando autorização remota) e testes executados (`143` anteriores + novos testes do Payment Hub Core) — sem estimativas percentuais arbitrárias.
 
 ---
 
@@ -34,7 +34,7 @@
 | **Categorias do Catálogo** | Criação, edição, ordenação, slug e exclusão confirmada via `<dialog>` acessível | `/dashboard/retail/categorias` | `RetailCategoryManager` | `retail_categories`, `retail_product_categories` (`000008`) | `owner`, `manager`, `platform_admin` | `retail-schemas.test.ts`, QA visual & A11y | **IMPLEMENTADO E VALIDADO** | — |
 | **Pedidos, Estoque & Frete** | Fluxo completo de pedido (solicitado → confirmado com baixa transacional → preparo → pronto → concluído/cancelado) e definição determinística de frete | `/dashboard/retail/pedidos`, `/dashboard/retail/pedidos/[id]` | `RetailOrdersTable`, `RetailOrderDetail`, `CurrencyInput`, `OrderInvariants` | `retail_orders`, `retail_order_items`, `retail_order_history` (`000011`–`000013`) | `owner`, `manager`, `staff` (operacional conforme RBAC), `platform_admin` | `order-invariants.test.ts`, `retail-orders-supabase-security.test.ts`, `retail-orders-xampp.test.ts` | **IMPLEMENTADO E VALIDADO** | — |
 | **Vitrines Públicas, Sacola & Solicitação** | Lojas públicas nos templates Editorial e Experimental, catálogo, página de produto, sacola persistente e envio de pedido sem cobrança automática obrigatória | `/loja/[slug]`, `/loja/[slug]/produtos`, `/loja/[slug]/categoria/[categorySlug]`, `/loja/[slug]/produto/[productSlug]`, `/loja/[slug]/finalizar`, `/loja/[slug]/pedido/[orderNumber]` | `src/modules/retail/storefront/`, `StorefrontCartProvider`, `StorefrontCheckoutClient` | `retail_stores`, `retail_products`, `retail_carts`, `retail_cart_items`, `retail_orders` (`000010`–`000013`) | Visitante anônimo público | `retail-storefront.test.ts`, `storefront-schema.test.ts`, `fase6c-checkout-security.test.ts` | **IMPLEMENTADO E VALIDADO** | Personalização estrutural restrita a `platform_admin` em `/admin/sites`. |
-| **Retail Payments (Checkout Lojista)** | Emissão de link opaco compartilhável (`/loja/[slug]/pagamento/[shareToken]`), pagamento Sandbox Mercado Pago / simulador, webhook HMAC-SHA256, conciliação e estornos | `/dashboard/retail/pagamentos`, `/dashboard/retail/pagamentos/[id]`, `/loja/[slug]/pagamento/[shareToken]`, `/api/webhooks/retail/payments/[provider]` | `RetailPaymentsTable`, `RetailPaymentDetail`, `retail-payment-service.ts`, `mercado-pago-sandbox.provider.ts`, `payment-crypto.ts` | `retail_payment_connections`, `retail_payments`, `retail_payment_attempts`, `retail_payment_webhook_events` (`000014`) | Lojista gerencia pedidos/estornos/conciliação; credenciais vinculadas exclusivamente por `platform_admin` | `payment-invariants-and-crypto.test.ts`, `retail-payments-supabase-staging.test.ts` (4/4 Staging) | **SANDBOX** | Opera exclusivamente em Sandbox; arquitetura multi-provedor virá na Fase 2 (Payment Hub). |
+| **Retail Payments & Payment Hub Core** | Link opaco (`/loja/[slug]/pagamento/[shareToken]`), Checkout Pro Sandbox, `PaymentProviderRegistry`, `PaymentProviderCapabilities` (22 flags), roteamento por modalidade (`retail_payment_routing_configs`), keyring/envelope `v2` com AAD de 6 campos, vínculo imutável `payment.connectionId`, RBAC `owner` e estornos | `/dashboard/retail/pagamentos`, `/dashboard/retail/pagamentos/[id]`, `/loja/[slug]/pagamento/[shareToken]`, `/api/webhooks/retail/payments/[provider]` | `RetailPaymentsTable`, `RetailPaymentDetail`, `retail-payment-service.ts`, `payment-provider-registry.ts`, `payment-capabilities.ts`, `payment-routing.ts`, `payment-historical-binding.ts`, `payment-crypto.ts` | `retail_payment_connections`, `retail_payment_routing_configs`, `retail_payments`, `retail_payment_attempts`, `retail_payment_events` (`000014`, `000016`/`000017` pendentes Staging) | `owner` + `platform_admin` gerenciam conexões/roteamento; `manager` opera cobranças/estornos; `staff` bloqueado | `payment-invariants-and-crypto.test.ts`, `payment-hub-*.test.ts`, `retail-payments-supabase-staging.test.ts` (4/4 Staging), `payment-hub-core-db.test.ts` | **SANDBOX** *(Core `02.2` implementado)* | Opera apenas em Sandbox com Mercado Pago Checkout Pro; OAuth PKCE (`02.3`), Pix/Cartão transparentes (`02.4`) e Pagar.me (`02.5`) seguem pendentes. |
 
 ---
 
@@ -66,8 +66,11 @@
 
 ---
 
-## 6. Módulos Futuros (Planejados)
-- **DevEssent Payment Hub (Fase 2):** **PLANEJADO**
+## 6. Módulos Futuros / Subfases Planejadas
+- **DevEssent Payment Hub (Fase 2):**
+  - `02.1` — Arquitetura & Avaliação de Provedores: **CONCLUÍDA**
+  - `02.2` — Payment Hub Core & Financial Foundation: **IMPLEMENTADO EM BRANCH LOCAL (`feat/payment-hub-core`)** *(migrations `000016`/`000017` aguardando autorização Staging)*
+  - `02.3`–`02.7` — OAuth Lojistas, Checkout Transparente Pix/Cartão, Pagar.me v5, Conciliação Avançada/Estornos Assíncronos/`TD-02` e Homologação Final: **PLANEJADO**
 - **DevEssent Identity Engine (Fase 3):** **PLANEJADO**
 - **DevEssent Studio (Fase 4):** **PLANEJADO**
 - **Commercial & Production Readiness / Piloto / Lançamento (Fases 5–8):** **PLANEJADO**

@@ -21,6 +21,7 @@ import type {
   RetailPaymentStats,
 } from "../types/retail.types";
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_PRESENTATION } from "../domain/payment-invariants";
+import { getPaymentProviderDisplayName } from "../payments/payment-capabilities";
 import { ProductInvariants } from "../domain/product-invariants";
 import { RetailPaymentStatusBadge } from "./retail-payment-status-badge";
 import { Input } from "@/components/ui/input";
@@ -156,9 +157,9 @@ export function RetailPaymentsTable({
                   <>
                     Provedor:{" "}
                     <strong className="text-foreground">
-                      {connection.provider === "xampp_sandbox"
-                        ? "Mercado Pago Checkout Pro (Ambiente Sandbox)"
-                        : "Mercado Pago Checkout Pro"}
+                      {connection.environment === "sandbox"
+                        ? `${getPaymentProviderDisplayName(connection.provider)} (Ambiente Sandbox)`
+                        : getPaymentProviderDisplayName(connection.provider)}
                     </strong>{" "}
                     · Titular recebedor:{" "}
                     <strong className="text-foreground">
@@ -540,7 +541,8 @@ export function RetailPaymentsTable({
                       <td className="py-3.5 px-4 text-foreground border-b border-surface-border whitespace-nowrap">
                         <div className="font-medium">{methodLabel}</div>
                         <div className="text-[11px] text-foreground-muted">
-                          Mercado Pago · Sandbox
+                          {getPaymentProviderDisplayName(item.provider)} ·{" "}
+                          {item.environment === "sandbox" ? "Sandbox" : "Produção"}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 border-b border-surface-border whitespace-nowrap">

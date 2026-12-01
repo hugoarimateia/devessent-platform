@@ -1,7 +1,7 @@
 # Contrato Multiprovedor & Capacidades — DevEssent Payment Hub
 
-> **Subfase:** `02.1` — Especificação dos Contratos Comuns (`§9`, `§10`, `§15`, `§18`)  
-> **Princípio:** Evoluir `RetailPaymentProvider` (`src/modules/retail/payments/payment-provider.interface.ts`) sem introduzir segunda arquitetura financeira concorrente.
+> **Subfases:** `02.1` (Especificação) → **`02.2` (Implementado no Core — sem Pix/Cartão transparentes ainda)**  
+> **Arquivo Real:** [`src/modules/retail/payments/payment-capabilities.ts`](../../src/modules/retail/payments/payment-capabilities.ts), [`payment-provider-registry.ts`](../../src/modules/retail/payments/payment-provider-registry.ts) e [`payment-provider.interface.ts`](../../src/modules/retail/payments/payment-provider.interface.ts)
 
 ---
 

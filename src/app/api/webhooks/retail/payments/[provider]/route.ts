@@ -9,21 +9,21 @@ import {
   RATE_LIMIT_POLICIES,
   RateLimitService,
 } from "@/core/security/rate-limit-service";
+import {
+  parseBoundedJson,
+  paymentProviderRegistry,
+} from "@/modules/retail/payments";
 import { RetailPaymentService } from "@/modules/retail/services/retail-payment-service";
 import type { RetailPaymentProviderName } from "@/modules/retail/types/retail.types";
 
 const MAX_WEBHOOK_BODY_BYTES = 64 * 1024; // 64 KB
-const ALLOWED_PROVIDERS = new Set<RetailPaymentProviderName>([
-  "mercado_pago",
-  "xampp_sandbox",
-]);
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ provider: string }> }
 ) {
   const { provider: rawProvider } = await context.params;
-  if (!ALLOWED_PROVIDERS.has(rawProvider as RetailPaymentProviderName)) {
+  if (!paymentProviderRegistry.isOperational(rawProvider, "sandbox")) {
     return NextResponse.json(
       { ok: false, error: "UNSUPPORTED_PROVIDER" },
       { status: 400 }
@@ -67,6 +67,13 @@ export async function POST(
         { status: 413, headers: noStoreHeaders }
       );
     }
+
+    parseBoundedJson(rawBody, {
+      maxBytes: MAX_WEBHOOK_BODY_BYTES,
+      maxDepth: 8,
+      maxKeys: 100,
+      maxArrayLength: 50,
+    });
 
     const headersMap: Record<string, string | undefined> = {
       "x-signature": request.headers.get("x-signature") ?? undefined,

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/types/database.types";
@@ -21,22 +21,41 @@ import {
 } from "../domain/payment-invariants";
 import {
   connectPaymentAccountSchema,
+  connectStorePaymentConnectionSchema,
+  deactivatePaymentConnectionSchema,
   initiatePaymentSessionSchema,
   requestPaymentRefundSchema,
   setOrderShippingFeeSchema,
+  testPaymentConnectionSchema,
+  upsertPaymentRoutingSchema,
   type ConnectPaymentAccountInput,
+  type ConnectStorePaymentConnectionInput,
+  type DeactivatePaymentConnectionInput,
   type InitiatePaymentSessionInput,
   type RequestPaymentRefundInput,
   type SetOrderShippingFeeInput,
+  type TestPaymentConnectionInput,
+  type UpsertPaymentRoutingInput,
 } from "../schemas/payment.schema";
 import {
-  decryptPaymentSecret,
+  assertCapabilityEnabled,
+  assertHistoricalPaymentBinding,
+  assertJsonStructureBounds,
+  buildMercadoPagoWebhookSignature,
+  decryptConnectionSecret,
+  encryptConnectionSecret,
   encryptPaymentSecret,
   isSimulatedMercadoPagoToken,
   MercadoPagoSandboxProvider,
-  XamppSandboxPaymentProvider,
-  buildMercadoPagoWebhookSignature,
+  paymentProviderRegistry,
+  resolveRouteForPaymentMethod,
+  validateRoutingConfigInput,
+  type ConnectionVerificationResult,
+  type InterestPayerPolicy,
+  type PaymentRoutingCandidateConnection,
+  type PaymentSecretField,
   type RetailPaymentProvider,
+  type RetailPaymentRoutingConfig,
 } from "../payments";
 import type {
   PublicOrderPaymentShareView,
@@ -44,12 +63,14 @@ import type {
   RetailOrder,
   RetailPayment,
   RetailPaymentAttempt,
+  RetailPaymentConnectionMode,
   RetailPaymentConnectionStatus,
   RetailPaymentConnectionSummary,
   RetailPaymentEnvironment,
   RetailPaymentEvent,
   RetailPaymentMethod,
   RetailPaymentProviderName,
+  RetailPaymentRoutingConfigSummary,
   RetailPaymentStats,
   RetailPaymentStatus,
   RetailPaymentWithDetails,
@@ -75,14 +96,83 @@ type PaymentRow = Database["public"]["Tables"]["retail_payments"]["Row"];
 type AttemptRow = Database["public"]["Tables"]["retail_payment_attempts"]["Row"];
 type EventRow = Database["public"]["Tables"]["retail_payment_events"]["Row"];
 
-const mpProviderInstance = new MercadoPagoSandboxProvider();
-const xamppProviderInstance = new XamppSandboxPaymentProvider();
+function getProviderImplementation(
+  provider: string,
+  environment: string = "sandbox"
+): RetailPaymentProvider {
+  return paymentProviderRegistry.resolveForConnection({ provider, environment });
+}
 
-function getProviderImplementation(provider: RetailPaymentProviderName): RetailPaymentProvider {
-  if (provider === "xampp_sandbox") {
-    return xamppProviderInstance;
-  }
-  return mpProviderInstance;
+function isMissingRelationOrFunctionError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = err.code || "";
+  const msg = err.message || "";
+  return (
+    code === "42P01" ||
+    code === "42883" ||
+    code === "42703" ||
+    code === "PGRST202" ||
+    code === "PGRST204" ||
+    code === "PGRST205" ||
+    /does not exist|Could not find the (table|function)|schema cache/i.test(msg)
+  );
+}
+
+function mapConnectionSummaryWithCapabilities(input: {
+  id: string | null;
+  tenantId: string;
+  storeId: string;
+  provider: RetailPaymentProviderName;
+  environment: RetailPaymentEnvironment;
+  status: RetailPaymentConnectionStatus;
+  connectionMode?: RetailPaymentConnectionMode;
+  keyVersion?: number;
+  keyId?: string;
+  sellerAccountId: string | null;
+  sellerAccountLabel: string | null;
+  publicKey: string | null;
+  tokenExpiresAt: string | null;
+  connectedAt: string | null;
+  disconnectedAt: string | null;
+  lastVerifiedAt: string | null;
+  lastErrorCode?: string | null;
+  archivedAt?: string | null;
+  capabilitiesSnapshot?: Json;
+}): RetailPaymentConnectionSummary {
+  const snapshotObj =
+    input.capabilitiesSnapshot &&
+    typeof input.capabilitiesSnapshot === "object" &&
+    !Array.isArray(input.capabilitiesSnapshot)
+      ? (input.capabilitiesSnapshot as Record<string, unknown>)
+      : null;
+
+  return {
+    id: input.id,
+    tenantId: input.tenantId,
+    storeId: input.storeId,
+    provider: input.provider,
+    environment: input.environment,
+    status: input.status,
+    connectionMode: input.connectionMode ?? "manual",
+    keyVersion: input.keyVersion ?? 1,
+    keyId: input.keyId ?? "k1",
+    capabilities: paymentProviderRegistry.getEffectiveCapabilitiesForConnection({
+      provider: input.provider,
+      environment: input.environment,
+      status: input.status,
+      archivedAt: input.archivedAt ?? null,
+      capabilitiesSnapshot: snapshotObj as RetailPaymentConnectionSummary["capabilities"] | null,
+    }),
+    sellerAccountId: input.sellerAccountId,
+    sellerAccountLabel: input.sellerAccountLabel,
+    publicKey: input.publicKey,
+    tokenExpiresAt: input.tokenExpiresAt,
+    connectedAt: input.connectedAt,
+    disconnectedAt: input.disconnectedAt,
+    lastVerifiedAt: input.lastVerifiedAt,
+    lastErrorCode: input.lastErrorCode ?? null,
+    archivedAt: input.archivedAt ?? null,
+  };
 }
 
 function hashOpaqueToken(rawToken: string): string {
@@ -236,6 +326,12 @@ function translatePaymentRpcError(message: string): never {
   if (message.includes("INVALID_REFUND_AMOUNT")) {
     throw new ValidationError("O valor solicitado para estorno excede o saldo pago disponível.");
   }
+  if (message.includes("ROUTING_")) {
+    throw new ValidationError(`Configuração de roteamento inválida: ${message}`);
+  }
+  if (message.includes("CONNECTION_NOT_FOUND")) {
+    throw new NotFoundError("Conexão financeira não localizada para este estabelecimento.");
+  }
   throw new ValidationError(`Falha na transação financeira: ${message}`);
 }
 
@@ -282,7 +378,7 @@ export class RetailPaymentService {
 
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) {
-      return {
+      return mapConnectionSummaryWithCapabilities({
         id: null,
         tenantId: params.context.tenantId,
         storeId: "",
@@ -296,10 +392,10 @@ export class RetailPaymentService {
         connectedAt: null,
         disconnectedAt: null,
         lastVerifiedAt: null,
-      };
+      });
     }
 
-    return {
+    return mapConnectionSummaryWithCapabilities({
       id: row.id,
       tenantId: row.tenant_id,
       storeId: row.store_id ?? "",
@@ -313,7 +409,7 @@ export class RetailPaymentService {
       connectedAt: row.connected_at,
       disconnectedAt: row.disconnected_at,
       lastVerifiedAt: row.last_verified_at,
-    };
+    });
   }
 
   /**
@@ -332,6 +428,7 @@ export class RetailPaymentService {
     }
 
     const parsed = connectPaymentAccountSchema.parse(params.rawInput);
+    paymentProviderRegistry.resolve(parsed.provider, parsed.environment);
     PaymentInvariants.assertSandboxOnlyMode(parsed.environment, parsed.accessToken);
     PaymentInvariants.assertSandboxOnlyMode(parsed.environment, parsed.webhookSecret);
 
@@ -504,6 +601,590 @@ export class RetailPaymentService {
       resourceId: params.tenantId,
       metadata: { environment: "sandbox" },
     });
+  }
+
+  /**
+   * 3b. Listar todas as conexões financeiras da loja com capacidades efetivas (Zero Segredos, §10 e §17)
+   */
+  public static async listStorePaymentConnections(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+  }): Promise<RetailPaymentConnectionSummary[]> {
+    if (!RetailPermissionService.hasPermission(params.context.role, "view_payment_connections")) {
+      throw new ForbiddenError("Seu papel não possui acesso às conexões financeiras.");
+    }
+
+    if (process.env.NODE_ENV !== "production" && isXamppTestMode()) {
+      const single = await RetailPaymentService.getConnectionSummary(params);
+      return single.id ? [single] : [];
+    }
+
+    const { data, error } = await params.supabase.rpc(
+      "list_retail_payment_connections_summary",
+      {
+        p_tenant_id: params.context.tenantId,
+      }
+    );
+
+    if (error) {
+      if (isMissingRelationOrFunctionError(error)) {
+        const single = await RetailPaymentService.getConnectionSummary(params);
+        return single.id ? [single] : [];
+      }
+      translatePaymentRpcError(error.message);
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    return rows.map((row) =>
+      mapConnectionSummaryWithCapabilities({
+        id: row.id,
+        tenantId: row.tenant_id,
+        storeId: row.store_id,
+        provider: row.provider as RetailPaymentProviderName,
+        environment: row.environment as RetailPaymentEnvironment,
+        status: row.status as RetailPaymentConnectionStatus,
+        connectionMode: (row.connection_mode as RetailPaymentConnectionMode) || "manual",
+        keyVersion: Number(row.key_version || 1),
+        keyId: row.key_id || "k1",
+        sellerAccountId: row.seller_account_id,
+        sellerAccountLabel: row.seller_account_label,
+        publicKey: row.public_key,
+        tokenExpiresAt: row.token_expires_at,
+        connectedAt: row.connected_at,
+        disconnectedAt: row.disconnected_at,
+        lastVerifiedAt: row.last_verified_at,
+        lastErrorCode: row.last_error_code,
+        archivedAt: row.archived_at,
+        capabilitiesSnapshot: row.capabilities_snapshot,
+      })
+    );
+  }
+
+  /**
+   * 3c. Conectar conta financeira da loja pelo Owner ou Platform Admin usando envelope v2 + AAD completo (§10, §16, §17)
+   */
+  public static async connectStorePaymentConnection(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+    rawInput: ConnectStorePaymentConnectionInput;
+  }): Promise<RetailPaymentConnectionSummary> {
+    if (
+      !RetailPermissionService.hasPermission(
+        params.context.role,
+        "manage_store_payment_connections"
+      )
+    ) {
+      throw new ForbiddenError(
+        "Apenas o proprietário da empresa (owner) ou Platform Admin podem conectar contas financeiras."
+      );
+    }
+
+    assertJsonStructureBounds(params.rawInput, {
+      maxDepth: 4,
+      maxKeys: 20,
+      maxArrayLength: 10,
+      maxStringLength: 1024,
+    });
+    const parsed = connectStorePaymentConnectionSchema.parse(params.rawInput);
+    const providerImpl = paymentProviderRegistry.resolve(
+      parsed.provider,
+      parsed.environment
+    );
+    PaymentInvariants.assertSandboxOnlyMode(parsed.environment, parsed.accessToken);
+    PaymentInvariants.assertSandboxOnlyMode(parsed.environment, parsed.webhookSecret);
+
+    if (process.env.NODE_ENV !== "production" && isXamppTestMode()) {
+      return RetailPaymentService.connectSellerAccount({
+        supabase: params.supabase,
+        actorUserId: params.context.userId,
+        actorRole: "platform_admin",
+        rawInput: {
+          tenantId: params.context.tenantId,
+          provider: parsed.provider,
+          environment: parsed.environment,
+          sellerAccountId: parsed.sellerAccountId,
+          sellerAccountLabel: parsed.sellerAccountLabel,
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken,
+          webhookSecret: parsed.webhookSecret,
+          publicKey: parsed.publicKey,
+        },
+      });
+    }
+
+    const admin = createAdminClient();
+    const { data: storeRow, error: storeErr } = await admin
+      .from("retail_stores")
+      .select("id")
+      .eq("tenant_id", params.context.tenantId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (storeErr || !storeRow) {
+      throw new NotFoundError(
+        "Loja Retail ativa não localizada para vincular conta financeira."
+      );
+    }
+
+    const { data: existingCandidates } = await admin
+      .from("retail_payment_connections")
+      .select("id, provider, environment, archived_at")
+      .eq("tenant_id", params.context.tenantId)
+      .eq("store_id", storeRow.id);
+
+    const matchingSlot = (existingCandidates ?? []).find(
+      (c) =>
+        c.provider === parsed.provider &&
+        c.environment === parsed.environment &&
+        !c.archived_at
+    );
+    const connectionId = matchingSlot?.id ?? randomUUID();
+
+    const buildCtx = (field: PaymentSecretField) => ({
+      tenantId: params.context.tenantId,
+      storeId: storeRow.id,
+      connectionId,
+      provider: parsed.provider,
+      environment: parsed.environment,
+      field,
+    });
+
+    const encAccess = encryptConnectionSecret(parsed.accessToken, buildCtx("access_token"));
+    const encWebhook = encryptConnectionSecret(parsed.webhookSecret, buildCtx("webhook_secret"));
+    const encRefresh = parsed.refreshToken
+      ? encryptConnectionSecret(parsed.refreshToken, buildCtx("refresh_token"))
+      : null;
+
+    const capabilities = providerImpl.getCapabilities();
+    const nowIso = new Date().toISOString();
+
+    const payload = {
+      id: connectionId,
+      tenant_id: params.context.tenantId,
+      store_id: storeRow.id,
+      provider: parsed.provider,
+      environment: parsed.environment,
+      status: "connected",
+      connection_mode: parsed.connectionMode,
+      key_version: encAccess.keyVersion,
+      key_id: encAccess.keyId,
+      capabilities_snapshot: capabilities as unknown as Json,
+      seller_account_id: parsed.sellerAccountId,
+      seller_account_label: parsed.sellerAccountLabel,
+      public_key: parsed.publicKey ?? null,
+      access_token_encrypted: encAccess.ciphertext,
+      refresh_token_encrypted: encRefresh ? encRefresh.ciphertext : null,
+      webhook_secret_encrypted: encWebhook.ciphertext,
+      connected_by_user_id: params.context.userId,
+      connected_at: nowIso,
+      disconnected_at: null,
+      archived_at: null,
+      last_error_code: null,
+      last_verified_at: nowIso,
+    };
+
+    const writeRes = matchingSlot
+      ? await admin
+          .from("retail_payment_connections")
+          .update(payload)
+          .eq("id", connectionId)
+          .eq("tenant_id", params.context.tenantId)
+          .select("id")
+          .single()
+      : await admin
+          .from("retail_payment_connections")
+          .insert(payload)
+          .select("id")
+          .single();
+
+    if (writeRes.error) {
+      throw new ValidationError(
+        `Falha ao registrar conexão financeira: ${writeRes.error.message}`
+      );
+    }
+
+    await AuditService.recordEvent({
+      supabase: params.supabase,
+      tenantId: params.context.tenantId,
+      actorUserId: params.context.userId,
+      action: "retail.payment_hub_connection_saved",
+      resourceType: "retail_payment_connection",
+      resourceId: connectionId,
+      metadata: {
+        provider: parsed.provider,
+        environment: parsed.environment,
+        connectionMode: parsed.connectionMode,
+        keyVersion: encAccess.keyVersion,
+        keyId: encAccess.keyId,
+        sellerAccountId: parsed.sellerAccountId,
+      },
+    });
+
+    return mapConnectionSummaryWithCapabilities({
+      id: connectionId,
+      tenantId: params.context.tenantId,
+      storeId: storeRow.id,
+      provider: parsed.provider,
+      environment: parsed.environment,
+      status: "connected",
+      connectionMode: parsed.connectionMode,
+      keyVersion: encAccess.keyVersion,
+      keyId: encAccess.keyId,
+      sellerAccountId: parsed.sellerAccountId,
+      sellerAccountLabel: parsed.sellerAccountLabel,
+      publicKey: parsed.publicKey ?? null,
+      tokenExpiresAt: null,
+      connectedAt: nowIso,
+      disconnectedAt: null,
+      lastVerifiedAt: nowIso,
+      lastErrorCode: null,
+      archivedAt: null,
+      capabilitiesSnapshot: capabilities as unknown as Json,
+    });
+  }
+
+  /**
+   * 3d. Testar conectividade e titularidade de uma conexão sem executar cobranças (§9 e §17)
+   */
+  public static async testStorePaymentConnection(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+    rawInput: TestPaymentConnectionInput;
+  }): Promise<ConnectionVerificationResult> {
+    if (
+      !RetailPermissionService.hasPermission(
+        params.context.role,
+        "manage_store_payment_connections"
+      )
+    ) {
+      throw new ForbiddenError(
+        "Apenas o proprietário (owner) ou Platform Admin podem testar conexões financeiras."
+      );
+    }
+
+    const parsed = testPaymentConnectionSchema.parse(params.rawInput);
+    const admin = createAdminClient();
+
+    const { data: connRow, error } = await admin
+      .from("retail_payment_connections")
+      .select(
+        "id, tenant_id, store_id, provider, environment, status, seller_account_id, access_token_encrypted, archived_at"
+      )
+      .eq("id", parsed.connectionId)
+      .eq("tenant_id", params.context.tenantId)
+      .maybeSingle();
+
+    if (error || !connRow) {
+      throw new NotFoundError("Conexão financeira não localizada para este estabelecimento.");
+    }
+
+    if (
+      connRow.archived_at ||
+      connRow.status === "archived" ||
+      !connRow.access_token_encrypted ||
+      !connRow.seller_account_id
+    ) {
+      throw new ConflictError(
+        "Esta conexão não possui credenciais ativas disponíveis para teste de conectividade."
+      );
+    }
+
+    const accessDec = decryptConnectionSecret(connRow.access_token_encrypted, {
+      tenantId: connRow.tenant_id,
+      storeId: connRow.store_id,
+      connectionId: connRow.id,
+      provider: connRow.provider,
+      environment: connRow.environment,
+      field: "access_token",
+    });
+
+    const providerImpl = getProviderImplementation(connRow.provider, connRow.environment);
+    const verification = await providerImpl.testConnection({
+      tenantId: connRow.tenant_id,
+      storeId: connRow.store_id,
+      connectionId: connRow.id,
+      sellerAccountId: connRow.seller_account_id,
+      sellerAccessToken: accessDec.plainText,
+      environment: connRow.environment as RetailPaymentEnvironment,
+    });
+
+    await admin
+      .from("retail_payment_connections")
+      .update({
+        last_verified_at: verification.checkedAt,
+        last_error_code: verification.errorCode,
+        status: verification.ok
+          ? "connected"
+          : verification.errorCode === "HTTP_401" || verification.errorCode === "HTTP_403"
+          ? "expired"
+          : connRow.status,
+      })
+      .eq("id", connRow.id)
+      .eq("tenant_id", params.context.tenantId);
+
+    await AuditService.recordEvent({
+      supabase: params.supabase,
+      tenantId: params.context.tenantId,
+      actorUserId: params.context.userId,
+      action: "retail.payment_hub_connection_tested",
+      resourceType: "retail_payment_connection",
+      resourceId: connRow.id,
+      metadata: {
+        provider: connRow.provider,
+        environment: connRow.environment,
+        ok: verification.ok,
+        accountMode: verification.accountMode,
+        errorCode: verification.errorCode,
+      },
+    });
+
+    return verification;
+  }
+
+  /**
+   * 3e. Desativar ou arquivar conexão financeira preservando integridade histórica (§13 e §17)
+   */
+  public static async deactivateStorePaymentConnection(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+    rawInput: DeactivatePaymentConnectionInput;
+  }): Promise<{ id: string; status: RetailPaymentConnectionStatus; archivedAt: string | null }> {
+    if (
+      !RetailPermissionService.hasPermission(
+        params.context.role,
+        "manage_store_payment_connections"
+      )
+    ) {
+      throw new ForbiddenError(
+        "Apenas o proprietário (owner) ou Platform Admin podem desativar conexões financeiras."
+      );
+    }
+
+    const parsed = deactivatePaymentConnectionSchema.parse(params.rawInput);
+    const admin = createAdminClient();
+
+    const { data: rpcData, error: rpcErr } = await admin.rpc(
+      "deactivate_retail_payment_connection_tx",
+      {
+        p_tenant_id: params.context.tenantId,
+        p_connection_id: parsed.connectionId,
+        p_mode: parsed.mode,
+        p_actor_user_id: params.context.userId,
+      }
+    );
+
+    if (rpcErr) {
+      translatePaymentRpcError(rpcErr.message);
+    }
+
+    const resObj = (rpcData ?? {}) as {
+      id?: string;
+      status?: RetailPaymentConnectionStatus;
+      archivedAt?: string | null;
+    };
+
+    await AuditService.recordEvent({
+      supabase: params.supabase,
+      tenantId: params.context.tenantId,
+      actorUserId: params.context.userId,
+      action:
+        parsed.mode === "archive"
+          ? "retail.payment_hub_connection_archived"
+          : "retail.payment_hub_connection_disconnected",
+      resourceType: "retail_payment_connection",
+      resourceId: parsed.connectionId,
+      metadata: {
+        mode: parsed.mode,
+        status: resObj.status ?? (parsed.mode === "archive" ? "archived" : "disconnected"),
+      },
+    });
+
+    return {
+      id: resObj.id ?? parsed.connectionId,
+      status: resObj.status ?? (parsed.mode === "archive" ? "archived" : "disconnected"),
+      archivedAt: resObj.archivedAt ?? null,
+    };
+  }
+
+  /**
+   * 3f. Obter configuração de roteamento financeiro por modalidade da loja (§11)
+   */
+  public static async getStorePaymentRouting(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+  }): Promise<RetailPaymentRoutingConfigSummary | null> {
+    if (!RetailPermissionService.hasPermission(params.context.role, "view_payment_connections")) {
+      throw new ForbiddenError("Seu papel não possui acesso ao roteamento financeiro.");
+    }
+
+    if (process.env.NODE_ENV !== "production" && isXamppTestMode()) {
+      return null;
+    }
+
+    const { data, error } = await params.supabase.rpc(
+      "get_retail_payment_routing_config",
+      {
+        p_tenant_id: params.context.tenantId,
+      }
+    );
+
+    if (error) {
+      if (isMissingRelationOrFunctionError(error)) {
+        return null;
+      }
+      translatePaymentRpcError(error.message);
+    }
+
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      tenantId: row.tenant_id,
+      storeId: row.store_id,
+      environment: row.environment as RetailPaymentEnvironment,
+      pixConnectionId: row.pix_connection_id,
+      cardConnectionId: row.card_connection_id,
+      hostedCheckoutConnectionId: row.hosted_checkout_connection_id,
+      pixEnabled: Boolean(row.pix_enabled),
+      cardEnabled: Boolean(row.card_enabled),
+      hostedCheckoutEnabled: Boolean(row.hosted_checkout_enabled),
+      maxInstallments: Number(row.max_installments || 1),
+      interestPayerPolicy:
+        (row.interest_payer_policy as InterestPayerPolicy) || "buyer_pays",
+      installmentsWithoutInterestMax: Number(
+        row.installments_without_interest_max || 1
+      ),
+      updatedAt: row.updated_at,
+    };
+  }
+
+  /**
+   * 3g. Salvar roteamento por modalidade (Pix / Cartão / Checkout Hospedado) validado por Tenant/Loja/Ambiente/Capacidade (§11 e §17)
+   */
+  public static async upsertStorePaymentRouting(params: {
+    supabase: AppSupabaseClient;
+    context: TenantContext;
+    rawInput: UpsertPaymentRoutingInput;
+  }): Promise<RetailPaymentRoutingConfigSummary> {
+    if (!RetailPermissionService.hasPermission(params.context.role, "manage_payment_routing")) {
+      throw new ForbiddenError(
+        "Apenas o proprietário (owner) ou Platform Admin podem alterar o roteamento financeiro."
+      );
+    }
+
+    assertJsonStructureBounds(params.rawInput, {
+      maxDepth: 4,
+      maxKeys: 20,
+      maxArrayLength: 10,
+      maxStringLength: 128,
+    });
+    const parsed = upsertPaymentRoutingSchema.parse(params.rawInput);
+    const connections = await RetailPaymentService.listStorePaymentConnections({
+      supabase: params.supabase,
+      context: params.context,
+    });
+
+    const storeId =
+      connections.find((c) => Boolean(c.storeId))?.storeId ||
+      (
+        await createAdminClient()
+          .from("retail_stores")
+          .select("id")
+          .eq("tenant_id", params.context.tenantId)
+          .maybeSingle()
+      ).data?.id ||
+      "";
+
+    if (!storeId) {
+      throw new NotFoundError("Loja Retail não localizada para configurar roteamento.");
+    }
+
+    const candidates: PaymentRoutingCandidateConnection[] = connections
+      .filter((c): c is RetailPaymentConnectionSummary & { id: string } => Boolean(c.id))
+      .map((c) => ({
+        id: c.id,
+        tenantId: c.tenantId,
+        storeId: c.storeId,
+        provider: c.provider,
+        environment: c.environment,
+        status: c.status,
+        sellerAccountId: c.sellerAccountId,
+        archivedAt: c.archivedAt ?? null,
+        capabilitiesSnapshot: c.capabilities,
+      }));
+
+    validateRoutingConfigInput({
+      tenantId: params.context.tenantId,
+      storeId,
+      environment: "sandbox",
+      routing: parsed,
+      connections: candidates,
+      registry: paymentProviderRegistry,
+    });
+
+    const { data, error } = await params.supabase.rpc(
+      "upsert_retail_payment_routing_config",
+      {
+        p_tenant_id: params.context.tenantId,
+        p_pix_connection_id: parsed.pixConnectionId,
+        p_card_connection_id: parsed.cardConnectionId,
+        p_hosted_checkout_connection_id: parsed.hostedCheckoutConnectionId,
+        p_pix_enabled: parsed.pixEnabled,
+        p_card_enabled: parsed.cardEnabled,
+        p_hosted_checkout_enabled: parsed.hostedCheckoutEnabled,
+        p_max_installments: parsed.maxInstallments,
+        p_interest_payer_policy: parsed.interestPayerPolicy,
+        p_installments_without_interest_max: parsed.installmentsWithoutInterestMax,
+        p_actor_user_id: params.context.userId,
+      }
+    );
+
+    if (error) {
+      translatePaymentRpcError(error.message);
+    }
+
+    const row = Array.isArray(data) ? data[0] : data;
+    await AuditService.recordEvent({
+      supabase: params.supabase,
+      tenantId: params.context.tenantId,
+      actorUserId: params.context.userId,
+      action: "retail.payment_hub_routing_updated",
+      resourceType: "retail_payment_routing",
+      resourceId: row?.id ?? storeId,
+      metadata: {
+        pixEnabled: parsed.pixEnabled,
+        cardEnabled: parsed.cardEnabled,
+        hostedCheckoutEnabled: parsed.hostedCheckoutEnabled,
+        pixConnectionId: parsed.pixConnectionId,
+        cardConnectionId: parsed.cardConnectionId,
+        hostedCheckoutConnectionId: parsed.hostedCheckoutConnectionId,
+        maxInstallments: parsed.maxInstallments,
+      },
+    });
+
+    return {
+      id: row?.id ?? null,
+      tenantId: params.context.tenantId,
+      storeId,
+      environment: "sandbox",
+      pixConnectionId: row?.pix_connection_id ?? parsed.pixConnectionId,
+      cardConnectionId: row?.card_connection_id ?? parsed.cardConnectionId,
+      hostedCheckoutConnectionId:
+        row?.hosted_checkout_connection_id ?? parsed.hostedCheckoutConnectionId,
+      pixEnabled: row?.pix_enabled ?? parsed.pixEnabled,
+      cardEnabled: row?.card_enabled ?? parsed.cardEnabled,
+      hostedCheckoutEnabled:
+        row?.hosted_checkout_enabled ?? parsed.hostedCheckoutEnabled,
+      maxInstallments: row?.max_installments ?? parsed.maxInstallments,
+      interestPayerPolicy:
+        ((row?.interest_payer_policy as InterestPayerPolicy) ??
+          parsed.interestPayerPolicy),
+      installmentsWithoutInterestMax:
+        row?.installments_without_interest_max ??
+        parsed.installmentsWithoutInterestMax,
+      updatedAt: row?.updated_at ?? new Date().toISOString(),
+    };
   }
 
   /**
@@ -1217,7 +1898,7 @@ export class RetailPaymentService {
       });
 
       const expiresAtIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-      const session = await xamppProviderInstance.createPaymentSession({
+      const session = await getProviderImplementation("xampp_sandbox", "sandbox").createPaymentSession({
         tenantId: params.tenantId,
         storeId: orderRow.store_id,
         storeSlug: orderRow.store_slug,
@@ -1269,11 +1950,6 @@ export class RetailPaymentService {
     }
 
     const admin = createAdminClient();
-    const decryptedConn = await RetailPaymentService.loadDecryptedActiveConnection(
-      admin,
-      params.tenantId
-    );
-
     const { data: orderRow, error: orderErr } = await admin
       .from("retail_orders")
       .select(
@@ -1286,6 +1962,15 @@ export class RetailPaymentService {
     if (orderErr || !orderRow) {
       throw new NotFoundError("Pedido comercial não localizado.");
     }
+
+    const decryptedConn = await RetailPaymentService.loadDecryptedConnectionForNewCharge(
+      admin,
+      {
+        tenantId: params.tenantId,
+        storeId: orderRow.store_id,
+        method: "hosted_checkout",
+      }
+    );
 
     const eligibility = PaymentInvariants.evaluateOrderPaymentEligibility(
       {
@@ -1333,7 +2018,10 @@ export class RetailPaymentService {
     });
 
     const expiresAtIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-    const provider = getProviderImplementation(decryptedConn.provider);
+    const provider = getProviderImplementation(
+      decryptedConn.provider,
+      decryptedConn.environment
+    );
 
     const items =
       (itemRows ?? []).length > 0
@@ -1479,7 +2167,7 @@ export class RetailPaymentService {
       params.query["order_id"] ||
       (typeof parsedBody.order_id === "string" ? parsedBody.order_id : undefined);
 
-    const provider = getProviderImplementation(params.providerName);
+    const provider = getProviderImplementation(params.providerName, "sandbox");
 
     if (process.env.NODE_ENV !== "production" && isXamppTestMode()) {
       const { xamppQuery } = await import("@/infrastructure/xampp-test/db");
@@ -1577,14 +2265,52 @@ export class RetailPaymentService {
       hintOrderId,
     });
 
-    const decryptedConn = await RetailPaymentService.loadDecryptedActiveConnection(
-      admin,
-      targetPayment.tenant_id
+    if (targetPayment.provider !== params.providerName) {
+      throw new ForbiddenError(
+        "HISTORICAL_CONNECTION_MISMATCH: O provedor da rota de webhook diverge do provedor original registrado na transação."
+      );
+    }
+
+    let decryptedConn: InternalDecryptedConnection;
+    try {
+      decryptedConn = await RetailPaymentService.loadDecryptedConnectionById(
+        admin,
+        {
+          paymentId: targetPayment.id,
+          tenantId: targetPayment.tenant_id,
+          storeId: targetPayment.store_id,
+          connectionId: targetPayment.connection_id,
+          provider: targetPayment.provider,
+          environment: targetPayment.environment,
+          sellerAccountId: targetPayment.seller_account_id,
+        },
+        { requireAccessToken: true, requireWebhookSecret: true }
+      );
+    } catch (err) {
+      await AuditService.recordEvent({
+        supabase: admin,
+        tenantId: targetPayment.tenant_id,
+        actorUserId: null,
+        action: "retail.payment_historical_binding_blocked",
+        resourceType: "retail_payment",
+        resourceId: targetPayment.id,
+        metadata: {
+          operation: "webhook",
+          provider: params.providerName,
+          connectionId: targetPayment.connection_id,
+        },
+      });
+      throw err;
+    }
+
+    const boundProvider = getProviderImplementation(
+      decryptedConn.provider,
+      decryptedConn.environment
     );
 
     let validatedEvent;
     try {
-      validatedEvent = provider.validateWebhookNotification({
+      validatedEvent = boundProvider.validateWebhookNotification({
         headers: params.headers,
         query: params.query,
         rawBody: params.rawBody,
@@ -1641,7 +2367,7 @@ export class RetailPaymentService {
       }
     }
 
-    const authoritativeTx = await provider.getTransaction({
+    const authoritativeTx = await boundProvider.getTransaction({
       externalPaymentId: validatedEvent.externalPaymentId,
       sellerAccessToken: decryptedConn.accessToken,
       expectedSellerAccountId: decryptedConn.sellerAccountId,
@@ -1843,7 +2569,7 @@ export class RetailPaymentService {
     const { data: payRow } = await admin
       .from("retail_payments")
       .select(
-        "id, external_preference_id, external_reference, amount_cents, currency, seller_account_id"
+        "id, tenant_id, store_id, connection_id, provider, environment, external_preference_id, external_reference, amount_cents, currency, seller_account_id"
       )
       .eq("tenant_id", params.tenantId)
       .eq("order_id", params.orderId)
@@ -1855,9 +2581,18 @@ export class RetailPaymentService {
       throw new NotFoundError("Sessão de pagamento não encontrada para este pedido.");
     }
 
-    const decryptedConn = await RetailPaymentService.loadDecryptedActiveConnection(
+    const decryptedConn = await RetailPaymentService.loadDecryptedConnectionById(
       admin,
-      params.tenantId
+      {
+        paymentId: payRow.id,
+        tenantId: payRow.tenant_id,
+        storeId: payRow.store_id,
+        connectionId: payRow.connection_id,
+        provider: payRow.provider,
+        environment: payRow.environment,
+        sellerAccountId: payRow.seller_account_id,
+      },
+      { requireAccessToken: true, requireWebhookSecret: true }
     );
 
     const amountCents = params.overrideAmountCents ?? payRow.amount_cents;
@@ -1936,7 +2671,7 @@ export class RetailPaymentService {
       const secrets = await XamppRetailPaymentAdapter.getDecryptedConnectionSecrets(
         params.context.tenantId
       );
-      const tx = await xamppProviderInstance.reconcilePayment({
+      const tx = await getProviderImplementation("xampp_sandbox", "sandbox").reconcilePayment({
         externalPaymentId: extPayId,
         externalReference: current.externalReference,
         sellerAccessToken: secrets.accessToken,
@@ -1973,11 +2708,40 @@ export class RetailPaymentService {
     }
 
     const admin = createAdminClient();
-    const decryptedConn = await RetailPaymentService.loadDecryptedActiveConnection(
-      admin,
-      params.context.tenantId
+    let decryptedConn: InternalDecryptedConnection;
+    try {
+      decryptedConn = await RetailPaymentService.loadDecryptedConnectionById(
+        admin,
+        {
+          paymentId: current.id,
+          tenantId: current.tenantId,
+          storeId: current.storeId,
+          connectionId: current.connectionId,
+          provider: current.provider,
+          environment: current.environment,
+          sellerAccountId: current.sellerAccountId,
+        },
+        { requireAccessToken: true }
+      );
+    } catch (err) {
+      await AuditService.recordEvent({
+        supabase: params.supabase,
+        tenantId: params.context.tenantId,
+        actorUserId: params.context.userId,
+        action: "retail.payment_historical_binding_blocked",
+        resourceType: "retail_payment",
+        resourceId: current.id,
+        metadata: {
+          operation: "reconcile",
+          connectionId: current.connectionId,
+        },
+      });
+      throw err;
+    }
+    const provider = getProviderImplementation(
+      decryptedConn.provider,
+      decryptedConn.environment
     );
-    const provider = getProviderImplementation(decryptedConn.provider);
 
     const authoritativeTx = await provider.reconcilePayment({
       externalPaymentId: extPayId,
@@ -2088,6 +2852,37 @@ export class RetailPaymentService {
     }
 
     const admin = createAdminClient();
+    if (current.externalPaymentId && params.mode === "cancelled") {
+      const boundConn = await RetailPaymentService.loadDecryptedConnectionById(
+        admin,
+        {
+          paymentId: current.id,
+          tenantId: current.tenantId,
+          storeId: current.storeId,
+          connectionId: current.connectionId,
+          provider: current.provider,
+          environment: current.environment,
+          sellerAccountId: current.sellerAccountId,
+        },
+        { requireAccessToken: true }
+      );
+      const cancelProvider = getProviderImplementation(
+        boundConn.provider,
+        boundConn.environment
+      );
+      const cancelCaps = paymentProviderRegistry.getEffectiveCapabilitiesForConnection({
+        provider: boundConn.provider,
+        environment: boundConn.environment,
+        status: boundConn.status,
+      });
+      if (cancelCaps.cancelPending) {
+        await cancelProvider.cancelPayment({
+          externalPaymentId: current.externalPaymentId,
+          sellerAccessToken: boundConn.accessToken,
+        });
+      }
+    }
+
     const { error: rpcErr } = await admin.rpc("reconcile_retail_payment_tx", {
       p_tenant_id: params.context.tenantId,
       p_payment_id: current.id,
@@ -2181,7 +2976,7 @@ export class RetailPaymentService {
         params.context.tenantId
       );
 
-      const providerRefund = await xamppProviderInstance.requestRefund({
+      const providerRefund = await getProviderImplementation("xampp_sandbox", "sandbox").requestRefund({
         externalPaymentId,
         sellerAccountId: current.sellerAccountId,
         sellerAccessToken: secrets.accessToken,
@@ -2230,11 +3025,55 @@ export class RetailPaymentService {
     }
 
     const admin = createAdminClient();
-    const decryptedConn = await RetailPaymentService.loadDecryptedActiveConnection(
-      admin,
-      params.context.tenantId
+    let decryptedConn: InternalDecryptedConnection;
+    try {
+      decryptedConn = await RetailPaymentService.loadDecryptedConnectionById(
+        admin,
+        {
+          paymentId: current.id,
+          tenantId: current.tenantId,
+          storeId: current.storeId,
+          connectionId: current.connectionId,
+          provider: current.provider,
+          environment: current.environment,
+          sellerAccountId: current.sellerAccountId,
+        },
+        { requireAccessToken: true }
+      );
+    } catch (err) {
+      await AuditService.recordEvent({
+        supabase: params.supabase,
+        tenantId: params.context.tenantId,
+        actorUserId: params.context.userId,
+        action: "retail.payment_historical_binding_blocked",
+        resourceType: "retail_payment",
+        resourceId: current.id,
+        metadata: {
+          operation: "refund",
+          connectionId: current.connectionId,
+        },
+      });
+      throw err;
+    }
+
+    const provider = getProviderImplementation(
+      decryptedConn.provider,
+      decryptedConn.environment
     );
-    const provider = getProviderImplementation(decryptedConn.provider);
+    const isPartialRefund =
+      refundAmountCents < current.amountCents || current.refundedAmountCents > 0;
+    const effectiveCaps = paymentProviderRegistry.getEffectiveCapabilitiesForConnection({
+      provider: decryptedConn.provider,
+      environment: decryptedConn.environment,
+      status: decryptedConn.status,
+    });
+    if (decryptedConn.status === "connected") {
+      assertCapabilityEnabled(
+        effectiveCaps,
+        isPartialRefund ? "partialRefund" : "fullRefund",
+        decryptedConn.provider
+      );
+    }
 
     const providerRefund = await provider.requestRefund({
       externalPaymentId,
@@ -2520,53 +3359,242 @@ export class RetailPaymentService {
   }
 
   /**
-   * Auxiliar interno (service_role) para descriptografar credenciais sandbox do tenant
+   * Resolve estritamente a conexão imutável gravada em `payment.connectionId` (§12).
+   * NUNCA utiliza fallback para a conexão ativa atual do tenant.
    */
-  private static async loadDecryptedActiveConnection(
+  public static async loadDecryptedConnectionById(
     admin: AppSupabaseClient,
-    tenantId: string
+    binding: {
+      paymentId: string;
+      tenantId: string;
+      storeId: string;
+      connectionId: string | null | undefined;
+      provider: string;
+      environment: string;
+      sellerAccountId: string;
+    },
+    requirements?: {
+      requireAccessToken?: boolean;
+      requireWebhookSecret?: boolean;
+    }
   ): Promise<InternalDecryptedConnection> {
+    if (!binding.connectionId || !binding.connectionId.trim()) {
+      throw new ConflictError(
+        `HISTORICAL_CONNECTION_MISSING: O pagamento '${binding.paymentId}' não possui vínculo histórico verificável de conexão.`
+      );
+    }
+
     const { data: connRow, error } = await admin
       .from("retail_payment_connections")
       .select(
         "id, tenant_id, store_id, provider, environment, status, seller_account_id, seller_account_label, access_token_encrypted, webhook_secret_encrypted"
       )
-      .eq("tenant_id", tenantId)
+      .eq("id", binding.connectionId)
+      .eq("tenant_id", binding.tenantId)
       .maybeSingle();
 
-    if (
-      error ||
-      !connRow ||
-      connRow.status !== "connected" ||
-      !connRow.seller_account_id ||
-      !connRow.access_token_encrypted ||
-      !connRow.webhook_secret_encrypted
-    ) {
+    if (error && isMissingRelationOrFunctionError(error)) {
+      throw new ValidationError(error.message);
+    }
+
+    assertHistoricalPaymentBinding({
+      payment: binding,
+      connection: connRow
+        ? {
+            id: connRow.id,
+            tenantId: connRow.tenant_id,
+            storeId: connRow.store_id,
+            provider: connRow.provider,
+            environment: connRow.environment,
+            status: connRow.status,
+            sellerAccountId: connRow.seller_account_id,
+            accessTokenEncrypted: connRow.access_token_encrypted,
+            webhookSecretEncrypted: connRow.webhook_secret_encrypted,
+          }
+        : null,
+      requireAccessToken: requirements?.requireAccessToken ?? true,
+      requireWebhookSecret: requirements?.requireWebhookSecret ?? false,
+    });
+
+    const verifiedRow = connRow!;
+    const makeCtx = (field: PaymentSecretField) => ({
+      tenantId: verifiedRow.tenant_id,
+      storeId: verifiedRow.store_id,
+      connectionId: verifiedRow.id,
+      provider: verifiedRow.provider,
+      environment: verifiedRow.environment,
+      field,
+    });
+
+    const accessToken = verifiedRow.access_token_encrypted
+      ? decryptConnectionSecret(verifiedRow.access_token_encrypted, makeCtx("access_token"))
+          .plainText
+      : "";
+    const webhookSecret = verifiedRow.webhook_secret_encrypted
+      ? decryptConnectionSecret(
+          verifiedRow.webhook_secret_encrypted,
+          makeCtx("webhook_secret")
+        ).plainText
+      : "";
+
+    if (accessToken) {
+      PaymentInvariants.assertSandboxOnlyMode(verifiedRow.environment, accessToken);
+    }
+
+    return {
+      id: verifiedRow.id,
+      tenantId: verifiedRow.tenant_id,
+      storeId: verifiedRow.store_id,
+      provider: verifiedRow.provider as RetailPaymentProviderName,
+      environment: verifiedRow.environment as RetailPaymentEnvironment,
+      status: verifiedRow.status as RetailPaymentConnectionStatus,
+      sellerAccountId: verifiedRow.seller_account_id ?? binding.sellerAccountId,
+      sellerAccountLabel:
+        verifiedRow.seller_account_label ??
+        verifiedRow.seller_account_id ??
+        binding.sellerAccountId,
+      accessToken,
+      webhookSecret,
+    };
+  }
+
+  /**
+   * Resolve conexão ativa EXCLUSIVAMENTE para NOVAS cobranças usando roteamento quando disponível (§11).
+   * Compatível com a Stage 1 antes da aplicação da migration 000016 em Staging.
+   */
+  private static async loadDecryptedConnectionForNewCharge(
+    admin: AppSupabaseClient,
+    params: {
+      tenantId: string;
+      storeId: string;
+      method: "pix" | "credit_card" | "hosted_checkout";
+    }
+  ): Promise<InternalDecryptedConnection> {
+    const { data: connRows, error: connErr } = await admin
+      .from("retail_payment_connections")
+      .select(
+        "id, tenant_id, store_id, provider, environment, status, seller_account_id, seller_account_label, access_token_encrypted, webhook_secret_encrypted"
+      )
+      .eq("tenant_id", params.tenantId)
+      .eq("store_id", params.storeId)
+      .eq("status", "connected")
+      .eq("environment", "sandbox");
+
+    if (connErr) {
       throw new ValidationError(
-        "A loja não possui conta de recebimento sandbox ativa configurada pela DevEssent."
+        `Falha ao consultar conexões financeiras ativas: ${connErr.message}`
       );
     }
 
-    const accessToken = decryptPaymentSecret(
-      connRow.access_token_encrypted,
-      tenantId
-    );
-    const webhookSecret = decryptPaymentSecret(
-      connRow.webhook_secret_encrypted,
-      tenantId
-    );
+    const activeRows = connRows ?? [];
+    if (activeRows.length === 0) {
+      throw new ValidationError(
+        "A loja não possui conta de recebimento sandbox ativa configurada."
+      );
+    }
 
-    PaymentInvariants.assertSandboxOnlyMode(connRow.environment, accessToken);
+    let selectedRow = activeRows[0];
+
+    const { data: routingRow, error: routingErr } = await admin
+      .from("retail_payment_routing_configs")
+      .select(
+        "id, tenant_id, store_id, environment, pix_connection_id, card_connection_id, hosted_checkout_connection_id, pix_enabled, card_enabled, hosted_checkout_enabled, max_installments, interest_payer_policy, installments_without_interest_max"
+      )
+      .eq("tenant_id", params.tenantId)
+      .eq("store_id", params.storeId)
+      .maybeSingle();
+
+    if (routingErr && !isMissingRelationOrFunctionError(routingErr)) {
+      throw new ValidationError(
+        `Falha ao consultar configuração de roteamento: ${routingErr.message}`
+      );
+    }
+
+    if (routingRow) {
+      const routingConfig: RetailPaymentRoutingConfig = {
+        id: routingRow.id,
+        tenantId: routingRow.tenant_id,
+        storeId: routingRow.store_id,
+        environment: routingRow.environment as RetailPaymentEnvironment,
+        pixConnectionId: routingRow.pix_connection_id,
+        cardConnectionId: routingRow.card_connection_id,
+        hostedCheckoutConnectionId: routingRow.hosted_checkout_connection_id,
+        pixEnabled: Boolean(routingRow.pix_enabled),
+        cardEnabled: Boolean(routingRow.card_enabled),
+        hostedCheckoutEnabled: Boolean(routingRow.hosted_checkout_enabled),
+        maxInstallments: Number(routingRow.max_installments || 1),
+        interestPayerPolicy:
+          (routingRow.interest_payer_policy as InterestPayerPolicy) || "buyer_pays",
+        installmentsWithoutInterestMax: Number(
+          routingRow.installments_without_interest_max || 1
+        ),
+      };
+
+      const route = resolveRouteForPaymentMethod({
+        method: params.method,
+        tenantId: params.tenantId,
+        storeId: params.storeId,
+        environment: "sandbox",
+        routing: routingConfig,
+        connections: activeRows.map((c) => ({
+          id: c.id,
+          tenantId: c.tenant_id,
+          storeId: c.store_id,
+          provider: c.provider,
+          environment: c.environment,
+          status: c.status as RetailPaymentConnectionStatus,
+          sellerAccountId: c.seller_account_id,
+          archivedAt: null,
+        })),
+        registry: paymentProviderRegistry,
+      });
+
+      const matched = activeRows.find((r) => r.id === route.connection.id);
+      if (!matched) {
+        throw new ValidationError("Conexão selecionada pelo roteamento não localizada.");
+      }
+      selectedRow = matched;
+    }
+
+    if (
+      !selectedRow.seller_account_id ||
+      !selectedRow.access_token_encrypted ||
+      !selectedRow.webhook_secret_encrypted
+    ) {
+      throw new ValidationError(
+        "A conexão financeira ativa está incompleta ou sem credenciais."
+      );
+    }
+
+    const makeCtx = (field: PaymentSecretField) => ({
+      tenantId: selectedRow.tenant_id,
+      storeId: selectedRow.store_id,
+      connectionId: selectedRow.id,
+      provider: selectedRow.provider,
+      environment: selectedRow.environment,
+      field,
+    });
+
+    const accessToken = decryptConnectionSecret(
+      selectedRow.access_token_encrypted,
+      makeCtx("access_token")
+    ).plainText;
+    const webhookSecret = decryptConnectionSecret(
+      selectedRow.webhook_secret_encrypted,
+      makeCtx("webhook_secret")
+    ).plainText;
+
+    PaymentInvariants.assertSandboxOnlyMode(selectedRow.environment, accessToken);
 
     return {
-      id: connRow.id,
-      tenantId: connRow.tenant_id,
-      storeId: connRow.store_id,
-      provider: connRow.provider as RetailPaymentProviderName,
-      environment: connRow.environment as RetailPaymentEnvironment,
-      status: connRow.status as RetailPaymentConnectionStatus,
-      sellerAccountId: connRow.seller_account_id,
-      sellerAccountLabel: connRow.seller_account_label ?? connRow.seller_account_id,
+      id: selectedRow.id,
+      tenantId: selectedRow.tenant_id,
+      storeId: selectedRow.store_id,
+      provider: selectedRow.provider as RetailPaymentProviderName,
+      environment: selectedRow.environment as RetailPaymentEnvironment,
+      status: selectedRow.status as RetailPaymentConnectionStatus,
+      sellerAccountId: selectedRow.seller_account_id,
+      sellerAccountLabel: selectedRow.seller_account_label ?? selectedRow.seller_account_id,
       accessToken,
       webhookSecret,
     };
@@ -2585,13 +3613,21 @@ export class RetailPaymentService {
   ): Promise<{
     id: string;
     tenant_id: string;
+    store_id: string;
     order_id: string;
+    connection_id: string | null;
+    provider: string;
+    environment: string;
+    seller_account_id: string;
     external_reference: string;
   }> {
+    const columns =
+      "id, tenant_id, store_id, order_id, connection_id, provider, environment, seller_account_id, external_reference";
+
     if (params.hintTenantId && params.hintOrderId) {
       const { data: hinted } = await admin
         .from("retail_payments")
-        .select("id, tenant_id, order_id, external_reference")
+        .select(columns)
         .eq("tenant_id", params.hintTenantId)
         .eq("order_id", params.hintOrderId)
         .order("created_at", { ascending: false })
@@ -2605,7 +3641,7 @@ export class RetailPaymentService {
 
     const { data: byExtId } = await admin
       .from("retail_payments")
-      .select("id, tenant_id, order_id, external_reference")
+      .select(columns)
       .eq("external_payment_id", params.externalPaymentId)
       .order("created_at", { ascending: false })
       .limit(1)

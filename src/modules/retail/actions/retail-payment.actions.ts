@@ -17,11 +17,19 @@ import {
 import { RetailPaymentService } from "../services/retail-payment-service";
 import { RetailStoreService } from "../services/retail-store-service";
 import { readStoreOrderReceiptToken, hashOpaqueToken } from "../services/retail-cart-cookie";
+import { assertJsonStructureBounds, type ConnectionVerificationResult } from "../payments";
+import type {
+  ConnectStorePaymentConnectionInput,
+  DeactivatePaymentConnectionInput,
+  TestPaymentConnectionInput,
+  UpsertPaymentRoutingInput,
+} from "../schemas/payment.schema";
 import type {
   RetailOrder,
   RetailPaymentConnectionSummary,
   RetailPaymentMethod,
   RetailPaymentProviderName,
+  RetailPaymentRoutingConfigSummary,
   RetailPaymentStatus,
   RetailPaymentWithDetails,
 } from "../types/retail.types";
@@ -649,6 +657,189 @@ export async function requestRetailPaymentRefundAction(
       error: toPublicErrorMessage(
         err,
         "Não foi possível processar o estorno junto ao provedor."
+      ),
+    };
+  }
+}
+
+
+/**
+ * Auxiliar para proteger ações administrativas de configuração/teste financeiro (§24 / TD-02).
+ */
+async function guardPaymentConfigAction(
+  userId: string,
+  tenantId: string,
+  input: unknown
+): Promise<void> {
+  const rateKey = `${userId}:${tenantId}:payment_hub_config`;
+  await RateLimitService.assertNotBlocked(
+    RATE_LIMIT_POLICIES.retailPaymentSession,
+    rateKey
+  );
+  await RateLimitService.consumeOrThrow(
+    RATE_LIMIT_POLICIES.retailPaymentSession,
+    rateKey
+  );
+  assertJsonStructureBounds(input, {
+    maxDepth: 4,
+    maxKeys: 20,
+    maxArrayLength: 10,
+    maxStringLength: 1024,
+  });
+}
+
+/**
+ * 11. Conectar conta financeira da loja pelo Owner ou Platform Admin (Payment Hub Core, §17)
+ */
+export async function connectStorePaymentConnectionAction(
+  tenantId: string,
+  input: ConnectStorePaymentConnectionInput
+): Promise<PaymentActionResult<RetailPaymentConnectionSummary>> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const summary = await RetailPaymentService.connectStorePaymentConnection({
+      supabase,
+      context,
+      rawInput: input,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: true,
+      message: "Conexão financeira salva com proteção criptográfica v2.",
+      data: summary,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(err, "Não foi possível salvar a conexão financeira."),
+    };
+  }
+}
+
+/**
+ * 12. Testar conectividade de uma conta sem executar cobranças (§9 e §17)
+ */
+export async function testStorePaymentConnectionAction(
+  tenantId: string,
+  input: TestPaymentConnectionInput
+): Promise<PaymentActionResult<ConnectionVerificationResult>> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const result = await RetailPaymentService.testStorePaymentConnection({
+      supabase,
+      context,
+      rawInput: input,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: result.ok,
+      message: result.message,
+      error: result.ok ? undefined : result.message,
+      data: result,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(err, "Não foi possível testar a conexão financeira."),
+    };
+  }
+}
+
+/**
+ * 13. Desativar ou arquivar conexão financeira preservando histórico (§13 e §17)
+ */
+export async function deactivateStorePaymentConnectionAction(
+  tenantId: string,
+  input: DeactivatePaymentConnectionInput
+): Promise<
+  PaymentActionResult<{ id: string; status: string; archivedAt: string | null }>
+> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const result = await RetailPaymentService.deactivateStorePaymentConnection({
+      supabase,
+      context,
+      rawInput: input,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: true,
+      message:
+        input.mode === "archive"
+          ? "Conexão arquivada com preservação do histórico financeiro."
+          : "Conexão desconectada com segurança.",
+      data: result,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(err, "Não foi possível desativar a conexão financeira."),
+    };
+  }
+}
+
+/**
+ * 14. Configurar roteamento por modalidade da loja (§11 e §17)
+ */
+export async function upsertStorePaymentRoutingAction(
+  tenantId: string,
+  input: UpsertPaymentRoutingInput
+): Promise<PaymentActionResult<RetailPaymentRoutingConfigSummary>> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const result = await RetailPaymentService.upsertStorePaymentRouting({
+      supabase,
+      context,
+      rawInput: input,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: true,
+      message: "Configuração de roteamento financeiro atualizada.",
+      data: result,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(
+        err,
+        "Não foi possível atualizar o roteamento financeiro."
       ),
     };
   }

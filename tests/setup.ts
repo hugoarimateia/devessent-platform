@@ -21,3 +21,13 @@ function loadEnvFile(filePath: string) {
 const targetEnvFile = process.env.DEVESSENT_ENV_FILE || ".env.local";
 loadEnvFile(path.resolve(process.cwd(), targetEnvFile));
 
+// Exclusivo da suíte de testes Vitest: garante chave dedicada isolada caso o .env local não defina
+// (nunca usado fora do Vitest nem como fallback do código de produção em payment-crypto.ts).
+if (
+  process.env.VITEST === "true" &&
+  !process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY &&
+  !process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEYS_JSON
+) {
+  process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY =
+    "vitest_isolated_payment_vault_key_material_0123456789abcdef";
+}

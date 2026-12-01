@@ -20,12 +20,10 @@
 - Regularização da conta QA dedicada (`qa.admin@devessent-demo.com`), aprovação integral das suítes (`143` unitários, `6/6` integração real Staging, `5` suítes QA Playwright), backup remoto no GitHub (`origin/chore/v1-technical-consolidation`) e preparação da tag candidata `v1.0.0-rc.1` (criação/publicação condicionada à homologação física PWA `TD-06` e confirmação final do proprietário).
 - Critério de entrada verificado para a Fase 2: **nenhuma vulnerabilidade crítica/alta explorável em runtime bloqueia o início do Payment Hub**; todos os novos schemas Zod da Fase 2 deverão declarar limites `.max()` explícitos em coleções (`TD-02`).
 
-### Fase 2 — DevEssent Payment Hub *(Próxima Fase — Planejada)*
-- Arquitetura unificada para conexão de contas comerciais dos lojistas.
-- Suporte a provedores independentes além do Mercado Pago (ex.: Asaas, Efí Bank, Stripe).
-- Pix transparente e cartão de crédito no checkout.
-- Comparação/configuração de tarifas competitivas e fluxo de OAuth quando aplicável.
-- Unificação robusta de webhooks, conciliação automática, estornos e segurança financeira.
+### Fase 2 — DevEssent Payment Hub *(Em Andamento — Subfase `02.2` Concluída em Branch Local)*
+- **`02.1` *(Concluída)*:** Auditoria técnica e financeira (`docs/payments/`), comparação de provedores e plano sequencial `02.2`–`02.7`.
+- **`02.2` *(Implementada em `feat/payment-hub-core`; migrations `000016`/`000017` aguardando autorização remota)*:** `PaymentProviderRegistry`, `PaymentProviderCapabilities` (22 flags), evolução `RetailPaymentProvider` (`testConnection()`), hardening criptográfico (`v2` + keyring + AAD 6 campos + remoção de fallback `SERVICE_ROLE_KEY`), correção de vínculo histórico `payment.connectionId`, modelo multi-conexão + `retail_payment_routing_configs` e RBAC `owner`.
+- **`02.3`–`02.7` *(Planejadas)*:** Onboarding OAuth 2.0 + PKCE e UI de conexões (`02.3`), Pix e Cartão transparentes (`02.4`), segundo provedor Pagar.me API v5 (`02.5`), conciliação de taxas/`retail_payment_refunds`/migração `zod` v4 (`TD-02`) (`02.6`) e homologação completa (`02.7`).
 
 ### Fase 3 — DevEssent Identity Engine *(Planejada)*
 - Suporte estruturado a identidade padrão DevEssent, identidade híbrida e identidade personalizada por empresa.

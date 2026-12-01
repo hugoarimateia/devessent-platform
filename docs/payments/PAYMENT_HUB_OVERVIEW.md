@@ -1,8 +1,8 @@
 # DevEssent Payment Hub — Visão Geral Arquitetural
 
-> **Status:** Especificação Arquitetural (Subfase `02.1` — Auditoria & Avaliação de Provedores)  
-> **Baseline:** `chore/v1-technical-consolidation` (`65f38b78e0e990d3c379620e6773dc29adecac06`) · App `e734b5d`  
-> **Data de Referência:** `2026-11-30`
+> **Status:** Fundacao Core Implementada (`Phase 02.2`) · Arquitetura de Referencia (`Phase 02.1`)  
+> **Baseline:** `feat/payment-hub-core` (ramificada de `cf5a41b` / `65f38b78e0e990d3c379620e6773dc29adecac06`)  
+> **Documento Complementar Implementado:** [PAYMENT_HUB_CORE_IMPLEMENTATION.md](./PAYMENT_HUB_CORE_IMPLEMENTATION.md)
 
 ---
 
@@ -75,7 +75,7 @@ flowchart TB
 - **Especialistas Modais (Opcional Pós-02.5):**
   - **Efí Bank — API Cobranças (Cartão apenas):** `3,49%` à vista (D+30), `3,99%` 2–6x sem antecipação, tokenização `payment-token-efi`, **sem mTLS** (compatível com Workers). *API Pix da Efí exige mTLS `.p12`/`.pem` por lojista e é incompatível com Worker monolítico sem Workers for Platforms / proxy mTLS externo.*
   - **Asaas:** **eliminado para cartão transparente** na DevEssent pois `POST /v3/creditCard/tokenizeCreditCard` exige `access_token` privada server-side, trazendo PAN/CVV para os servidores da DevEssent (escopo PCI SAQ-D). Útil apenas como **especialista opcional de Pix para tickets `> R$ 201,01`** (`R$ 1,99` fixo) ou checkout hospedado redirecionado.
-- **Não há alteração de código, schema ou dependências na subfase `02.1`.** Toda evolução está planejada sequencialmente entre `02.2` e `02.7`.
+- **Não há cobranças reais, OAuth completo ou novos provedores operacionais nesta subfase (`02.2`).** A Phase `02.2` entregou o **Payment Hub Core** (`PaymentProviderRegistry`, `PaymentProviderCapabilities`, hardening criptográfico `v2` + Keyring, correção do vínculo imutável `payment.connectionId`, roteamento `retail_payment_routing_configs`, evolução RBAC `owner` e migrations Expand-and-Contract `000016`/`000017` pendentes de autorização remota). As subfases `02.3` a `02.7` seguem sequencialmente.
 
 ---
 

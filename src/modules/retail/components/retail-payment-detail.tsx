@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 import type { RetailPaymentWithDetails } from "../types/retail.types";
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_PRESENTATION } from "../domain/payment-invariants";
+import {
+  getImplementedCapabilitiesByProvider,
+  getPaymentProviderDisplayName,
+} from "../payments/payment-capabilities";
 import { ProductInvariants } from "../domain/product-invariants";
 import { RetailPaymentStatusBadge } from "./retail-payment-status-badge";
 import { RetailOrderStatusBadge } from "./retail-order-status-badge";
@@ -185,6 +189,11 @@ export function RetailPaymentDetail({
     : payment.paymentMethodLabel || "Checkout Pro (Hospedado)";
   const statusMeta = PAYMENT_STATUS_PRESENTATION[payment.status];
   const orderNumber = payment.order.orderNumber;
+  const providerDisplayName = getPaymentProviderDisplayName(payment.provider);
+  const providerCapabilities = getImplementedCapabilitiesByProvider(payment.provider);
+  const canCancelPendingByCapability = providerCapabilities.cancelPending;
+  const canRefundByCapability =
+    providerCapabilities.fullRefund || providerCapabilities.partialRefund;
 
   return (
     <div className="space-y-6">
@@ -226,7 +235,7 @@ export function RetailPaymentDetail({
               Verificar status
             </Button>
 
-            {payment.status === "pending" && (
+            {payment.status === "pending" && canCancelPendingByCapability && (
               <Button
                 type="button"
                 variant="outline"
@@ -241,7 +250,8 @@ export function RetailPaymentDetail({
             )}
 
             {(payment.status === "paid" || payment.status === "partially_refunded") &&
-              remainingRefundableCents > 0 && (
+              remainingRefundableCents > 0 &&
+              canRefundByCapability && (
                 <button
                   type="button"
                   disabled={isPending}
@@ -470,7 +480,7 @@ export function RetailPaymentDetail({
             <div className="flex justify-between">
               <span className="text-foreground-muted">Provedor:</span>
               <span className="font-semibold text-foreground">
-                Mercado Pago Checkout Pro
+                {providerDisplayName}
               </span>
             </div>
             <div className="flex justify-between">

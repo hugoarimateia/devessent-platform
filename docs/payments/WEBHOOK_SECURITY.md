@@ -1,6 +1,6 @@
 # Segurança e Arquitetura de Webhooks — DevEssent Payment Hub
 
-> **Subfase:** `02.1` — Auditoria de `/api/webhooks/retail/payments/[provider]` e Evolução Multiprovedor (`§19`)
+> **Subfases:** `02.1` (Auditoria) → **`02.2` (`paymentProviderRegistry`, `parseBoundedJson` Anti-DoS, `ts` 10/13 dígitos e resolução estrita por `payment.connectionId` implementados)**
 
 ---
 

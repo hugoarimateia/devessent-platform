@@ -22,6 +22,29 @@ Este projeto adota **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**:
 
 ---
 
+## [0.2.2 — Phase 02.2: Payment Hub Core & Financial Foundation] · Branch `feat/payment-hub-core` *(2026-12-01)*
+
+### Implementado no Payment Hub Core (Domínio B — Retail Payments)
+- **Registro e Capacidades Multiprovedor:**
+  - `PaymentProviderRegistry` (`src/modules/retail/payments/payment-provider-registry.ts`): resolve provedores operacionais (`mercado_pago` Sandbox e `xampp_sandbox` não-prod), separa estritamente `sandbox` vs `production` (fail-closed) e bloqueia provedores futuros ainda não integrados (`pagarme`, `efi_card`, `asaas_pix`, `stripe` apenas como metadados de catálogo).
+  - `PaymentProviderCapabilities` (`src/modules/retail/payments/payment-capabilities.ts`): 22 flags tipadas separando capacidade teórica, implementada e efetiva da conexão.
+  - Evolução de `RetailPaymentProvider` (`getCapabilities()`, `getCapabilityProfile()`, `testConnection()` não-financeiro via `/users/me` MLB/`test_user` sem cobranças, `AbortSignal.timeout(10_000)` e normalização de `ts` 10/13 dígitos em webhooks).
+- **Vínculo Histórico Imutável, Múltiplas Conexões & Roteamento (`§10`–`§13`):**
+  - Correção em `RetailPaymentService` (`loadDecryptedConnectionById` + `assertHistoricalPaymentBinding`): reconciliações, webhooks, cancelamentos e estornos agora resolvem estritamente `payment.connectionId` original sem fallback inseguro para a conexão ativa da loja.
+  - Núcleo de roteamento por modalidade (`payment-routing.ts` + tabela `retail_payment_routing_configs` como fonte única de verdade), validando empresa, loja, estado ativo, ambiente, capacidade suportada e parcelas, sem failover automático.
+  - Desativação/arquivamento seguro via `deactivate_retail_payment_connection_tx` preservando histórico financeiro (`ON DELETE RESTRICT`).
+- **Hardening Criptográfico, RBAC & Anti-DoS (`§14`–`§18`, `§24`):**
+  - Eliminado o fallback `SUPABASE_SERVICE_ROLE_KEY` em `payment-crypto.ts`; `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` (ou `PAYMENT_CREDENTIALS_ENCRYPTION_KEYS_JSON`) exigida em modo fail-closed.
+  - Envelope versionado `v2:<keyId>:<iv>:<tag>:<ct>` com AAD canônico de 6 eixos (`tenant`, `store`, `connection`, `provider`, `environment`, `field`), suporte a keyring multi-versão, rotação (`rotateConnectionSecret`) e migração controlada legada (`migrateLegacySecretToV2`).
+  - RBAC evoluído em `retail-permissions.ts` liberando `owner` (além de `platform_admin`) para conexões/roteamento da própria loja e mantendo `manager` e `staff` bloqueados de credenciais/roteamento.
+  - Guarda Anti-DoS `parseBoundedJson` / `assertJsonStructureBounds` + `RateLimitService` aplicados antes do Zod em webhooks e novas Server Actions (mitigação em profundidade de `TD-02`).
+- **Migrations Expand-and-Contract Criadas (Aguardando Autorização Remota):**
+  - Stage 1 (`20260301000016_retail_payment_hub_core.sql`): aditiva, 100% compatível com o Worker publicado `e734b5d` (preserva `retail_payment_connections_tenant_id_key` / `store_id_key` e a assinatura de 11 parâmetros de `create_retail_payment_session_tx`).
+  - Stage 2 (`20260301000017_retail_payment_hub_enable_multiconnection.sql`): habilita múltiplas conexões simultâneas após atualização do Worker.
+- **Verificação:** `check:project`, `typecheck`, `eslint src/` (`0` erros/warnings), `163` testes unitários (`30` arquivos), `2/2` integração controlada `payment-hub-core-db.test.ts`, `6/6` integração real Staging (`billing-supabase-security.test.ts` + `retail-payments-supabase-staging.test.ts`), `build:staging`, `cf:build:staging` (`2.78 MiB` Worker) e `5/5` suítes QA Playwright aprovados sem alterações no Domínio Billing SaaS.
+
+---
+
 ## [1.0.0-rc.1 — Finalização Phase 01.1] · Branch `chore/v1-technical-consolidation`
 
 ### Finalização Técnica e Segurança (Phase 01.1 — 2026-11-30)
