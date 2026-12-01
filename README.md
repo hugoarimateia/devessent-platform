@@ -73,6 +73,7 @@ Para o procedimento completo passo a passo de **deploy manual em Staging** e **r
 - **[TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)** — Débitos técnicos classificados (inclui regularização do **TD-01** na Phase 01.1 e auditoria complementar de dependências).
 - **[Inventário Funcional Completo](./docs/roadmap/FUNCTIONAL_INVENTORY.md)** — Mapa completo por módulo, rota, tabela, papel e estado objetivo.
 - **[Roadmap Oficial & Diagnóstico Payment Hub](./docs/roadmap/PRODUCT_ROADMAP.md)** — Fases 0 a 8 e auditoria preparatória da próxima fase.
+- **[Arquitetura do Payment Hub (Fase 02.1)](./docs/payments/PAYMENT_HUB_OVERVIEW.md)** — Especificação completa multiprovedor, comparação de taxas, checkout transparente e plano `02.2`–`02.7`.
 
 ### Arquitetura & Segurança (ADRs e Especificações)
 - **[Arquitetura Geral](./docs/architecture.md)** e decisões **[ADR 001](./docs/decisions/001-modular-monolith.md)**, **[ADR 002](./docs/decisions/002-data-isolation-sandbox.md)**, **[ADR 003](./docs/decisions/003-multi-tenant-security-rls.md)**
