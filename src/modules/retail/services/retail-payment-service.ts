@@ -130,19 +130,21 @@ async function loadPrimaryHostedConnectionForPublicView(
     preferredConnectionId = routingRow.hosted_checkout_connection_id;
   }
 
-  const { data: rows } = await admin
+  const { data: rows, error: rowsErr } = await admin
     .from("retail_payment_connections")
     .select(
-      "id, provider, environment, status, seller_account_id, seller_account_label, archived_at, connected_at"
+      "id, provider, environment, status, seller_account_id, seller_account_label, connected_at"
     )
     .eq("tenant_id", tenantId)
     .eq("store_id", storeId)
+    .neq("status", "archived")
     .limit(10);
 
-  const candidates = (rows ?? []).filter((r) => !r.archived_at);
-  if (candidates.length === 0) {
+  if (rowsErr || !rows || rows.length === 0) {
     return null;
   }
+
+  const candidates = rows;
 
   if (preferredConnectionId) {
     const preferred = candidates.find(

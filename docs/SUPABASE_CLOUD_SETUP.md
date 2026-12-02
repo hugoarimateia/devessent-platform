@@ -2,7 +2,7 @@
 
 Este documento define o procedimento oficial para provisionar e operar a **DevEssent Platform** no **Supabase Cloud**, preservando integralmente o schema PostgreSQL, RLS, RBAC, Auth, Storage, Auditoria, Rate Limiting e módulo DevEssent Retail.
 
-> **Regra Inegociável:** O Supabase (PostgreSQL 15+) é a única infraestrutura oficial e definitiva da plataforma. O modo XAMPP/MariaDB é exclusivamente para testes locais sem Docker e **nunca** deve ser habilitado em Staging ou Produção.
+> **Regra Inegociável ([ADR 004](./decisions/004-docker-free-architecture.md)):** O **Supabase Cloud** (PostgreSQL 17, Auth, RLS, PostgREST e Storage) é a única infraestrutura oficial e definitiva da plataforma em arquitetura **100% Docker-free**. O modo XAMPP/MariaDB (`pnpm dev:xampp`) é opcional para testes locais cotidianos sem nuvem e **nunca** deve ser habilitado em Staging ou Produção.
 
 ---
 
@@ -38,36 +38,32 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key-server-only>
 
 ## 3. Inventário e Ordem das Migrations Oficiais
 
-Todas as 10 migrations em `supabase/migrations/` foram auditadas quanto à ordem cronológica, idempotência e dependências:
+Todas as migrations em `supabase/migrations/` foram auditadas quanto à ordem cronológica, idempotência e dependências (`000001` até `000015` aplicadas atualmente no Staging `auebnppzxcvtaaqqlbts`; `000016` e `000017` em padrão Expand-and-Contract aguardando projeto Cloud QA e autorização por gates):
 
-1. `20260301000001_initial_schema.sql` — Extensão `pgcrypto`, enums (`tenant_status`, `membership_role`), `profiles`, `tenants`, `tenant_memberships`, `tenant_settings`, `platform_admins`, triggers `updated_at`.
-2. `20260301000002_row_level_security.sql` — Funções auxiliares `is_platform_admin`, `is_tenant_member`, `has_tenant_role` e RLS em todas as tabelas Core.
-3. `20260301000003_security_hardening.sql` — `is_tenant_active`, proteção contra auto-promoção a `owner`, restrições em tenants suspensos.
-4. `20260301000004_tenant_operations_and_invitations.sql` — `tenant_invitations`, `audit_logs`, fluxo de aceite de convites.
-5. `20260301000005_security_audit_hardening.sql` — Hardening de políticas de auditoria e RPCs `SECURITY DEFINER`.
-6. `20260301000006_tenant_branding_settings.sql` — Branding dinâmico (`segment_label`, `primary_color`, `monogram`, `brand_description`).
-7. `20260301000007_operational_audit_and_rate_limits.sql` — `rate_limits`, RPCs `consume_rate_limit` e `reset_rate_limit`.
-8. `20260301000008_retail_module_catalog.sql` — 7 tabelas Retail (`retail_stores`, `retail_categories`, `retail_products`, `retail_product_categories`, `retail_product_options`, `retail_variants`, `retail_product_images`), função `is_retail_active`, RLS e bucket Storage `retail-media`.
-9. `20260301000009_performance_indexes_and_rls_stability.sql` — Otimização `STABLE` nas funções de RLS e índices compostos.
-10. `20260301000010_retail_storefront_settings.sql` — Configurações de vitrine pública (`slug`, `template`, `brand_headline`, `accent_color`, etc.) e RPC `get_public_storefront`.
+1. `20260301000001` a `20260301000013` — Core multitenant, RLS, hardening, auditoria, rate limits, catálogo Retail, vitrines, carrinho e pedidos transacionais.
+2. `20260301000014_retail_payments_and_financial_governance.sql` — Pagamentos Retail Sandbox, conexões, tentativas, eventos e proteção de estoque.
+3. `20260301000015_saas_billing_and_contracts.sql` — Planos, assinaturas SaaS e contratos 50/50.
+4. `20260301000016_retail_payment_hub_core.sql` *(Stage 1 Expand — pendente)* — Capacidades, roteamento, FKs compostas `ON DELETE RESTRICT`, triggers de imutabilidade histórica e compatibilidade total com `e734b5d`.
+5. `20260301000017_retail_payment_hub_enable_multiconnection.sql` *(Stage 2 Contract — pendente)* — Remoção da restrição única por loja e habilitação de múltiplas conexões ativas por slot `(store_id, provider, environment)`.
 
 ---
 
-## 4. Procedimento Seguro de Implantação no Cloud
+## 4. Procedimento Seguro de Implantação no Cloud (CLI v3.1.0 Sem Docker)
 
-**Nunca** execute `supabase db reset --remote`. Siga a sequência:
+**Nunca** execute `supabase db reset --remote` nem execute `supabase db push --remote` cegamente quando Stage 1 (`000016`) e Stage 2 (`000017`) estiverem simultaneamente pendentes. Siga a sequência:
 
-1. **Vincular ao projeto remoto autorizado:**
+1. **Conferir projeto vinculado e estado atual das migrations (Somente Leitura):**
    ```powershell
-   pnpm exec supabase link --project-ref <project-ref>
+   pnpm exec supabase migration list --remote
    ```
 2. **Pré-visualizar alterações sem aplicar (Dry-Run):**
    ```powershell
-   pnpm exec supabase db push --dry-run
+   pnpm exec supabase db push --dry-run --remote
+   # Para aplicar Stage 1 (000016) isoladamente de Stage 2 (000017), usar --workdir temporário contendo 000001..000016
    ```
-3. **Aplicar migrations pendentes após revisão:**
+3. **Aplicar migrations autorizadas após revisão e backup:**
    ```powershell
-   pnpm exec supabase db push
+   pnpm exec supabase db push --remote --workdir <workdir-estagio-autorizado>
    ```
 4. **Verificar no Painel Supabase Cloud:**
    - **Authentication -> URL Configuration:** adicionar `https://<seu-dominio>/auth/callback` nas *Redirect URLs*.

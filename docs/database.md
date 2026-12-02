@@ -1,7 +1,14 @@
 # DevEssent Platform — Modelo de Banco de Dados
 
 ## 1. Visão Geral
-O banco de dados da DevEssent Platform utiliza PostgreSQL gerenciado via Supabase. Todas as operações com mutação estrutural são versionadas através de migrações SQL no diretório `supabase/migrations/`.
+O banco de dados da DevEssent Platform utiliza PostgreSQL 17 gerenciado via **Supabase Cloud** (arquitetura Docker-free conforme [ADR 004](./decisions/004-docker-free-architecture.md)). Todas as operações com mutação estrutural são versionadas através de migrações SQL no diretório `supabase/migrations/`.
+
+### Fluxo Oficial com Supabase CLI `v3.1.0` (Sem Docker)
+- **Listar histórico remoto:** `pnpm exec supabase migration list --remote`
+- **Dry-run seguro de migrations:** `pnpm exec supabase db push --dry-run --remote` (ou `--workdir <pasta-isolada>` quando migrations Expand-and-Contract como `000016`/`000017` precisarem de aplicação separada)
+- **Consultas read-only em Staging:** `pnpm exec supabase db query --remote --read-only "<SQL>"`
+- **Geração de tipos TypeScript:** `pnpm db:types` (`supabase gen types typescript --remote`)
+- *(Nota: `supabase start`, `supabase db diff` e `supabase db dump` na CLI v3 dependem de Docker local e são substituídos pelo projeto Cloud QA dedicado `devessent-platform-migration-qa` e consultas `--remote`.)*
 
 ```mermaid
 erDiagram

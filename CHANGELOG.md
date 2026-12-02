@@ -22,7 +22,12 @@ Este projeto adota **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**:
 
 ---
 
-## [0.2.2 — Phase 02.2: Payment Hub Core & Financial Foundation] · Branch `feat/payment-hub-core` *(2026-12-01)*
+## [0.2.2 — Phase 02.2 / 02.2.1: Payment Hub Core Validation & Docker-Free Architecture] · Branch `feat/payment-hub-core` *(2026-12-01)*
+
+### Endurecimento & Arquitetura Docker-Free (Phase 02.2.1)
+- **Decisão Permanente Docker-Free ([ADR 004](docs/decisions/004-docker-free-architecture.md)):** formalizada a operação oficial em Windows nativo + Supabase Cloud + XAMPP opcional + Cloudflare Workers, sem dependência obrigatória de Docker Desktop/WSL2. `scripts/generate-types.ts` (`--remote`) e `scripts/db-migrate.ts` atualizados para CLI v3 sem Docker.
+- **Guard Fail-Closed & Suíte Real Cloud QA:** adicionados [`scripts/lib/migration-qa-env.ts`](scripts/lib/migration-qa-env.ts) (bloqueia `auebnppzxcvtaaqqlbts` e projetos preservados) e [`tests/integration/payment-hub-core-cloud-qa.test.ts`](tests/integration/payment-hub-core-cloud-qa.test.ts) para execução real das migrations `000016`/`000017` no projeto Cloud QA `devessent-platform-migration-qa` assim que autorizado.
+- **Hardening Adicional do Core (`7572050`):** validação de entropia/placeholders em `payment-crypto.ts`, escrita transicional `PAYMENT_VAULT_WRITE_FORMAT=v1` em `wrangler.jsonc` para rollback seguro com `e734b5d`, leitura HTTP streaming limitada (`readBoundedRequestBody` -> HTTP `413`), regex exata `/^(\d{10}|\d{13})$/` em webhooks MP, trigger de imutabilidade de identidade de conexão na `000016` e correção de `.maybeSingle()` nas rotas públicas.
 
 ### Implementado no Payment Hub Core (Domínio B — Retail Payments)
 - **Registro e Capacidades Multiprovedor:**

@@ -78,7 +78,12 @@ flowchart TB
 
 1. **Durante Stage 1 (antes da 000017):** o Worker `e734b5d` permanece 100% compatível com a `000016` (rollback do Worker no Cloudflare é imediato sem perder compatibilidade de schema).
 2. **Desativação de Conexão vs Exclusão:** `deactivate_retail_payment_connection_tx` limpa ponteiros ativos de roteamento e remove os campos `*_encrypted`, marcando `status = 'disconnected' | 'archived'`. Nenhum registro de pagamento histórico é apagado (`ON DELETE RESTRICT`). Se credenciais forem revogadas, novas cobranças são bloqueadas e operações que dependem da API do provedor falham de forma explícita com `HISTORICAL_CONNECTION_CREDENTIALS_REVOKED` para revisão administrativa.
-3. **Limitações Honestas nesta Subfase:**
+3. **Limitações Honestas nesta Subfase (`02.2` / `02.2.1`):**
    - A UI dedicada de cadastro multi-conexão/OAuth pelo lojista e roteamento será construída na **Phase 02.3**, preservando integralmente o padrão visual aprovado na V1.0.
    - Pix transparente e Cartão tokenizado ficam com seus contratos tipados prontos e capacidades declaradas como `false` até a **Phase 02.4**.
-   - As migrations `000016` e `000017` aguardam banco PostgreSQL local ou autorização explícita do proprietário para execução no Supabase Cloud Staging (`auebnppzxcvtaaqqlbts`).
+   - Em conformidade com a **Arquitetura Docker-Free ([ADR 004](../decisions/004-docker-free-architecture.md))**, as migrations `000016` e `000017` aguardam autorização do proprietário para criação do projeto Cloud QA dedicado `devessent-platform-migration-qa` (no slot gratuito disponível da organização `wctzfhlxtmmbvlalmuxe`) e subsequente rollout controlado por Gates 1–5 no Supabase Cloud Staging (`auebnppzxcvtaaqqlbts`).
+   - Hardening adicional entregue na **Phase 02.2.1**:
+     - Validação de entropia de Shannon e rejeição de placeholders fracos em `validateKeyMaterial`;
+     - Escrita transicional compatível com rollback (`PAYMENT_VAULT_WRITE_FORMAT=v1` em runtime/`wrangler.jsonc`, habilitando troca posterior controlada para `v2` após janela segura de `e734b5d`);
+     - Gate `PAYMENT_HUB_MULTICONNECTION_ENABLED=false` na Stage 1 + preservação de identidade comercial via trigger `enforce_retail_payment_connection_immutable_identity` em `000016` e arquivamento automático em substituição de titularidade na Stage 2;
+     - Leitura HTTP em streaming (`readBoundedRequestBody`) interrompendo payloads `> 64 KB` sem depender apenas de `Content-Length`, e validação estrita `/^(\d{10}|\d{13})$/` para `ts` de webhooks Mercado Pago.

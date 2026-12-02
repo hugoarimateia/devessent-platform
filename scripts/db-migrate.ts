@@ -28,11 +28,15 @@ async function runMigrations() {
 
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
-    console.warn("⚠️ DATABASE_URL não informada no ambiente. Validação estrutural de arquivos concluída com sucesso.");
+    console.log(
+      "ℹ️ Modo Docker-free oficial ativo: valide e aplique migrations remotas no Supabase Cloud com `pnpm exec supabase migration list --remote` e `pnpm exec supabase db push --dry-run --remote` (não execute `db push` cegamente quando Stage 1/000016 e Stage 2/000017 estiverem simultaneamente pendentes)."
+    );
     return;
   }
 
-  console.log("ℹ️ Para aplicar no banco de dados, certifique-se de que o container do Supabase / PostgreSQL esteja em execução.");
+  console.log(
+    "ℹ️ DATABASE_URL informada apenas para referência de conectividade; a aplicação controlada de DDL ocorre exclusivamente via Supabase CLI autenticada no projeto alvo autorizado."
+  );
 }
 
 runMigrations().catch((err) => {

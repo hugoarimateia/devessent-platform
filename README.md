@@ -1,6 +1,6 @@
 # DevEssent Platform
 
-> **Infraestrutura SaaS Multiempresa da DevEssent**  
+> **Infraestrutura SaaS Multiempresa da DevEssent** · **Arquitetura Oficial Docker-Free** ([ADR 004](./docs/decisions/004-docker-free-architecture.md))  
 > **Baseline Técnica Consolidada:** Candidata `v1.0.0-rc.1` (Phase 01.1 concluída) · Branch `origin/chore/v1-technical-consolidation` (`e734b5d` código app + docs consolidados)  
 > **Ambiente Online de Staging:** `https://devessent-platform-staging.devessent.workers.dev` (Worker Version ID `0b118f44-ce50-40d2-b8b2-28d1219b0dcb`)
 
@@ -76,7 +76,7 @@ Para o procedimento completo passo a passo de **deploy manual em Staging** e **r
 - **[Arquitetura do Payment Hub (Fase 02.1)](./docs/payments/PAYMENT_HUB_OVERVIEW.md)** — Especificação completa multiprovedor, comparação de taxas, checkout transparente e plano `02.2`–`02.7`.
 
 ### Arquitetura & Segurança (ADRs e Especificações)
-- **[Arquitetura Geral](./docs/architecture.md)** e decisões **[ADR 001](./docs/decisions/001-modular-monolith.md)**, **[ADR 002](./docs/decisions/002-data-isolation-sandbox.md)**, **[ADR 003](./docs/decisions/003-multi-tenant-security-rls.md)**
+- **[Arquitetura Geral](./docs/architecture.md)** e decisões **[ADR 001](./docs/decisions/001-modular-monolith.md)**, **[ADR 002](./docs/decisions/002-data-isolation-sandbox.md)**, **[ADR 003](./docs/decisions/003-multi-tenant-security-rls.md)**, **[ADR 004 — Arquitetura Docker-Free](./docs/decisions/004-docker-free-architecture.md)**
 - **[Modelagem de Banco](./docs/database.md)**, **[Segurança & RBAC](./docs/security.md)** e **[Design System](./docs/design-system.md)**
 - **[Guia de Integração de Verticais](./docs/vertical-integration-guide.md)** e **[src/modules/README.md](./src/modules/README.md)**
 - **[Billing SaaS](./docs/DEVESSENT_SAAS_BILLING.md)** e **[Mercado Pago Sandbox](./docs/DEVESSENT_PHASE_6E2C_MERCADO_PAGO_SANDBOX.md)**
@@ -91,5 +91,5 @@ Para o procedimento completo passo a passo de **deploy manual em Staging** e **r
 ## 6. Estado da Baseline & Próxima Etapa do Roadmap
 
 - **Conta QA Staging (`TD-01` resolvido):** os testes automatizados em Staging utilizam a conta dedicada `qa.admin@devessent-demo.com` (escopo exclusivo em Staging `auebnppzxcvtaaqqlbts`, sem acesso à conta pessoal do proprietário e sem exposição de senha no repositório — credencial armazenada localmente no vault gitignored `local-test/staging/.credentials.staging.local.json`).
-- **Suíte Verificada (`Phase 02.2` — branch `feat/payment-hub-core`):** `check:project`, `typecheck`, `eslint src/` (`0` erros/warnings), `163` testes unitários (`30` arquivos, incluindo `PaymentProviderRegistry`, `PaymentProviderCapabilities`, `payment-routing`, keyring `v2`/AAD/migração legada, vínculo histórico e RBAC/Anti-DoS), `2/2` testes de integração controlada `payment-hub-core-db.test.ts`, `6/6` testes reais de integração em Staging (`billing-supabase-security.test.ts` 2/2 + `retail-payments-supabase-staging.test.ts` 4/4), `build:staging`, `cf:build:staging` (`2.78 MiB` Worker) e `5/5` suítes QA Playwright aprovados. *(Migrations Expand-and-Contract `000016`/`000017` criadas localmente; aplicação remota aguarda autorização explícita.)*
+- **Suíte Verificada (`Phase 02.2 / 02.2.1` — branch `feat/payment-hub-core`):** infraestrutura **100% Docker-free** (Windows + Supabase Cloud + XAMPP opcional + Cloudflare Workers). Validação contínua com `check:project`, `typecheck`, `eslint src/` (`0` erros/warnings), testes unitários Vitest, `2/2` integração de contrato SQL (`payment-hub-core-db.test.ts`), `6/6` integração real em Staging (`billing-supabase-security.test.ts` 2/2 + `retail-payments-supabase-staging.test.ts` 4/4), `build:staging`, `cf:build:staging` e `5/5` suítes QA Playwright. *(Migrations Expand-and-Contract `000016`/`000017` aguardam autorização para projeto Cloud QA dedicado `devessent-platform-migration-qa` e posterior rollout controlado em Staging.)*
 - **Próximo Ciclo:** após homologação física do PWA (`TD-06`) e autorização controlada das migrations `000016`/`000017` + deploy Staging, evoluir para a **Subfase 02.3 — Merchant Connection (OAuth + UI multi-conexão)** ([ver especificação implementada](./docs/payments/PAYMENT_HUB_CORE_IMPLEMENTATION.md)).

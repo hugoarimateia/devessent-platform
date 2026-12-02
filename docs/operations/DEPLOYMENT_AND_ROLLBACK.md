@@ -92,18 +92,25 @@ Invoke-WebRequest -Uri "$base/sw.js" -UseBasicParsing | Select-Object StatusCode
 
 ---
 
-## 4. Estratégia de Backup do Supabase (Staging & Preparo de Produção) (§18)
+## 4. Estratégia de Backup do Supabase (Docker-Free & Preparo de Produção) (§18)
 
-O projeto Staging `auebnppzxcvtaaqqlbts` roda atualmente em **Plano Free** (`docs/DEVESSENT_STAGING_SETUP.md`). No plano Free, **não** se presume retenção automática gerenciada nem Point-in-Time Recovery (PITR).
+O projeto Staging `auebnppzxcvtaaqqlbts` roda atualmente em **Plano Free** (`docs/DEVESSENT_STAGING_SETUP.md`). Em verificação direta via CLI (`pnpm exec supabase backups list --project-ref auebnppzxcvtaaqqlbts`), confirmou-se: `walg_enabled: true`, `pitr_enabled: false`, `backups: []`. Portanto, no plano Free **não há snapshots físicos baixáveis ou PITR sob demanda**.
 
-| Camada | Estratégia Atual | Retenção / Recuperação | Observações / Proibições |
+| Camada | Estratégia Atual (Docker-Free) | Retenção / Recuperação | Observações / Proibições |
 |---|---|---|---|
-| **Código-fonte** | Git local + repositório privado GitHub (`hugoarimateia/devessent-platform`) + tags anotadas | Histórico completo de commits e tags | Auditoria de segredos obrigatória antes de qualquer push. |
-| **Estrutura SQL (Schema, RLS, RPCs, Índices)** | Versionada em `supabase/migrations/20260301000001` até `000015` | Recriável integralmente em qualquer projeto PostgreSQL 17 limpo | Nunca editar migrations já aplicadas; sempre gerar nova migration em mudanças futuras. |
-| **Dados do Banco (Staging)** | Massa demonstrativa reproduzível via `pnpm staging:seed`; dump lógico (`pg_dump`) somente sob demanda autorizada em armazenamento cifrado externo ao Git | Staging sem garantia de PITR no plano Free | **Proibido** commitar `.dump` ou `.sql.bak` no Git ou armazenar em diretórios públicos. Para Produção (Fase 6), contratar plano Pro com backups diários e PITR. |
+| **Código-fonte** | Git local + repositório GitHub (`hugoarimateia/devessent-platform`) + tags anotadas | Histórico completo de commits e tags | Auditoria de segredos obrigatória antes de qualquer push. |
+| **Estrutura SQL (Schema, RLS, RPCs, Índices)** | Versionada em `supabase/migrations/20260301000001` até `000017` | Recriável integralmente em qualquer projeto PostgreSQL 17 limpo no Supabase Cloud (`devessent-platform-migration-qa`) | Nunca editar migrations já aplicadas; sempre gerar nova migration em mudanças futuras. |
+| **Dados do Banco (Staging)** | Massa demonstrativa reproduzível via `pnpm staging:seed`; dump lógico (`pg_dump` nativo no Windows, pois `supabase db dump` da CLI v3 exige Docker) somente sob demanda autorizada em armazenamento cifrado externo ao Git | Staging sem garantia de backups físicos/PITR no plano Free | **Proibido** commitar `.dump` ou `.sql.bak` no Git ou armazenar em diretórios públicos. Para Produção (Fase 6), contratar plano Pro com backups diários e PITR. |
 | **Objetos de Storage (`retail-media`)** | Bucket `retail-media` no Supabase Staging | Replicação/exportação programada a definir antes da Fase 7 (Piloto) | Exportação de mídia de clientes reais exige armazenamento restrito e políticas de retenção LGPD. |
 | **Configurações Externas (Cloudflare, MP)** | Documentadas por nomes de bindings em `scripts/cf-staging.ts` e `docs/` | Reconfiguráveis via `pnpm cf:deploy:staging` | Redirect URLs do Supabase Auth e URLs de webhook MP devem ser documentadas em inventário privado da equipe. |
 | **Inventário de Segredos** | Cofre local ignorado pelo Git (`.env.staging.local`, `local-test/staging/.credentials.staging.local.json`) + Cloudflare Secrets | Cópia de segurança offline cifrada fora do repositório sob guarda do proprietário | Nunca registrar valores de tokens, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` ou senhas em Markdown/Git. |
+
+### Ordem Oficial de Rollout em Gates (Payment Hub Phase 02.2 / 02.2.1)
+1. **Gate 1 (Preparação):** confirmar Git, snapshot/export lógico autorizado, segredo `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Worker e Version ID anterior (`0b118f44-ce50-40d2-b8b2-28d1219b0dcb`).
+2. **Gate 2 (Stage 1 Expand `000016` somente):** aplicar **apenas** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado (nunca `supabase db push` cego com `000017` junto!) e comprovar saúde do Worker publicado `e734b5d`.
+3. **Gate 3 (Worker Phase 02.2 Staging):** publicar Worker com `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback seguro para `e734b5d`.
+4. **Gate 4 (Homologação Intermediária):** validar Auth, Retail, Billing SaaS, conexões existentes, histórico, PWA e criptografia antes de habilitar escritas irreversíveis (`v2`).
+5. **Gate 5 (Stage 2 Contract `000017` sob demanda):** aplicar `000017` somente após confirmação explícita de webhook escopado sem ambiguidades e nova autorização do proprietário.
 
 ---
 
