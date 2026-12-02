@@ -531,7 +531,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       if (k === "v1" && v) v1Value = v.trim();
     }
 
-    if (!tsValue || !v1Value || !/^\d{10,13}$/.test(tsValue) || !/^[0-9a-f]{64}$/i.test(v1Value)) {
+    if (!tsValue || !v1Value || !/^(\d{10}|\d{13})$/.test(tsValue) || !/^[0-9a-f]{64}$/i.test(v1Value)) {
       throw new ForbiddenError("Formato do cabeçalho x-signature inválido.");
     }
 

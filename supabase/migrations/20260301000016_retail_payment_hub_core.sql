@@ -175,6 +175,38 @@ CREATE TRIGGER trg_retail_payments_immutable_binding
   BEFORE UPDATE ON public.retail_payments
   FOR EACH ROW EXECUTE FUNCTION public.enforce_retail_payment_immutable_binding();
 
+-- Preservação da identidade comercial da conexão quando já existem pagamentos vinculados (§11)
+CREATE OR REPLACE FUNCTION public.enforce_retail_payment_connection_immutable_identity()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF OLD.seller_account_id IS NOT NULL AND (
+    OLD.seller_account_id IS DISTINCT FROM NEW.seller_account_id
+    OR OLD.provider IS DISTINCT FROM NEW.provider
+    OR OLD.environment IS DISTINCT FROM NEW.environment
+    OR OLD.tenant_id IS DISTINCT FROM NEW.tenant_id
+    OR OLD.store_id IS DISTINCT FROM NEW.store_id
+  ) THEN
+    IF EXISTS (
+      SELECT 1
+        FROM public.retail_payments p
+       WHERE p.connection_id = OLD.id
+    ) THEN
+      RAISE EXCEPTION 'IMMUTABLE_CONNECTION_IDENTITY: Não é permitido alterar a conta recebedora ou provedor de uma conexão que possui pagamentos históricos. Arquive a conexão anterior e crie uma nova conexão.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_retail_payment_connections_immutable_identity ON public.retail_payment_connections;
+CREATE TRIGGER trg_retail_payment_connections_immutable_identity
+  BEFORE UPDATE ON public.retail_payment_connections
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_retail_payment_connection_immutable_identity();
+
 -- 4. Fonte única de verdade para roteamento por modalidade: public.retail_payment_routing_configs (§11, §18)
 CREATE TABLE IF NOT EXISTS public.retail_payment_routing_configs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -866,7 +898,7 @@ BEGIN
     RAISE EXCEPTION 'UNSUPPORTED_CURRENCY: Moeda % não suportada para checkout.', v_order.currency;
   END IF;
 
-  -- Resolução exata da conexão ativa (compatível com 1 ou N conexões após Stage 2)
+  -- Resolução estrita da conexão ativa do MESMO provedor (zero fallback cross-provider)
   SELECT *
     INTO v_conn
     FROM public.retail_payment_connections
@@ -877,7 +909,8 @@ BEGIN
      AND status = 'connected'
      AND environment = 'sandbox'
      AND archived_at IS NULL
-   LIMIT 1;
+   LIMIT 1
+   FOR SHARE;
 
   IF NOT FOUND THEN
     SELECT *
@@ -885,14 +918,21 @@ BEGIN
       FROM public.retail_payment_connections
      WHERE tenant_id = p_tenant_id
        AND store_id = v_order.store_id
+       AND provider = p_provider
        AND status = 'connected'
        AND environment = 'sandbox'
        AND archived_at IS NULL
-     LIMIT 1;
+     LIMIT 1
+     FOR SHARE;
   END IF;
 
   IF NOT FOUND OR COALESCE(NULLIF(trim(v_conn.seller_account_id), ''), '') = '' THEN
     RAISE EXCEPTION 'GATEWAY_NOT_CONNECTED: Estabelecimento não possui conta de pagamento conectada em modo Sandbox.';
+  END IF;
+
+  IF v_conn.provider <> p_provider THEN
+    RAISE EXCEPTION 'PROVIDER_MISMATCH: Provedor (%) diverge da conexão selecionada (%).',
+      p_provider, v_conn.provider;
   END IF;
 
   IF v_conn.seller_account_id <> p_seller_account_id THEN

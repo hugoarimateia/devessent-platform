@@ -714,7 +714,10 @@ export async function connectStorePaymentConnectionAction(
     await revalidatePaymentPaths(supabase, context.tenantId);
     return {
       success: true,
-      message: "Conexão financeira salva com proteção criptográfica v2.",
+      message:
+        summary.keyVersion === 2
+          ? "Conexão financeira salva com proteção criptográfica v2."
+          : "Conexão financeira salva com chave dedicada em modo compatível v1.",
       data: summary,
     };
   } catch (err) {

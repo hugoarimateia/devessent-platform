@@ -11,7 +11,9 @@ import {
 } from "@/core/security/rate-limit-service";
 import {
   parseBoundedJson,
+  PayloadTooLargeError,
   paymentProviderRegistry,
+  readBoundedRequestBody,
 } from "@/modules/retail/payments";
 import { RetailPaymentService } from "@/modules/retail/services/retail-payment-service";
 import type { RetailPaymentProviderName } from "@/modules/retail/types/retail.types";
@@ -52,21 +54,7 @@ export async function POST(
       rateKey
     );
 
-    const contentLength = Number(request.headers.get("content-length") ?? "0");
-    if (contentLength > MAX_WEBHOOK_BODY_BYTES) {
-      return NextResponse.json(
-        { ok: false, error: "PAYLOAD_TOO_LARGE" },
-        { status: 413, headers: noStoreHeaders }
-      );
-    }
-
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BODY_BYTES) {
-      return NextResponse.json(
-        { ok: false, error: "PAYLOAD_TOO_LARGE" },
-        { status: 413, headers: noStoreHeaders }
-      );
-    }
+    const rawBody = await readBoundedRequestBody(request, MAX_WEBHOOK_BODY_BYTES);
 
     parseBoundedJson(rawBody, {
       maxBytes: MAX_WEBHOOK_BODY_BYTES,
@@ -103,6 +91,12 @@ export async function POST(
       { status: 200, headers: noStoreHeaders }
     );
   } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { ok: false, error: "PAYLOAD_TOO_LARGE" },
+        { status: 413, headers: noStoreHeaders }
+      );
+    }
     if (err instanceof RateLimitError) {
       return NextResponse.json(
         { ok: false, error: "RATE_LIMIT_EXCEEDED" },

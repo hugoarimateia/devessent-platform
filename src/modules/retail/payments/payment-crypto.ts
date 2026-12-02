@@ -40,9 +40,43 @@ export interface DecryptedConnectionSecretResult {
   requiresMigration: boolean;
 }
 
+export type PaymentVaultWriteFormat = "v1" | "v2";
+
+export interface StoredConnectionSecretResult {
+  ciphertext: string;
+  keyVersion: 1 | 2;
+  keyId: string;
+}
+
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
+const MIN_DISTINCT_KEY_CHARS = 10;
+const MIN_KEY_SHANNON_ENTROPY_PER_CHAR = 2.8;
+const MIN_KEY_TOTAL_ENTROPY_BITS = 110;
 const KEY_ID_REGEX = /^[a-z0-9_-]{2,32}$/;
 const CONTEXT_VALUE_REGEX = /^[A-Za-z0-9_.-]{1,128}$/;
+const WEAK_KEY_PLACEHOLDER_PATTERNS = [
+  "changeme",
+  "placeholder",
+  "default-secret",
+  "your-secret",
+  "devessent-default",
+  "example-key",
+  "password",
+  "12345678",
+] as const;
+
+function computeShannonEntropyPerChar(material: string): number {
+  const counts = new Map<string, number>();
+  for (const ch of material) {
+    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  }
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const p = count / material.length;
+    entropy -= p * Math.log2(p);
+  }
+  return entropy;
+}
 
 function assertServerOnly(): void {
   if (typeof window !== "undefined") {
@@ -65,6 +99,28 @@ function validateKeyMaterial(keyId: string, material: string): string {
   if (!trimmedMaterial || trimmedMaterial.length < MIN_ENCRYPTION_KEY_LENGTH) {
     throw new Error(
       `VIOLAÇÃO CRÍTICA DE SEGURANÇA (Fail-Closed): Chave criptográfica '${trimmedKeyId}' ausente ou menor que ${MIN_ENCRYPTION_KEY_LENGTH} caracteres.`
+    );
+  }
+
+  const lower = trimmedMaterial.toLowerCase();
+  for (const weakPattern of WEAK_KEY_PLACEHOLDER_PATTERNS) {
+    if (lower.includes(weakPattern)) {
+      throw new Error(
+        `VIOLAÇÃO CRÍTICA DE SEGURANÇA (Fail-Closed): Chave criptográfica '${trimmedKeyId}' contém padrão fraco ou placeholder não permitido.`
+      );
+    }
+  }
+
+  const distinctChars = new Set(trimmedMaterial).size;
+  const entropyPerChar = computeShannonEntropyPerChar(trimmedMaterial);
+  const totalEntropyBits = entropyPerChar * trimmedMaterial.length;
+  if (
+    distinctChars < MIN_DISTINCT_KEY_CHARS ||
+    entropyPerChar < MIN_KEY_SHANNON_ENTROPY_PER_CHAR ||
+    totalEntropyBits < MIN_KEY_TOTAL_ENTROPY_BITS
+  ) {
+    throw new Error(
+      `VIOLAÇÃO CRÍTICA DE SEGURANÇA (Fail-Closed): Material criptográfico da chave '${trimmedKeyId}' possui baixa entropia e não atende aos requisitos mínimos de segurança.`
     );
   }
 
@@ -244,6 +300,53 @@ export function encryptConnectionSecret(
     keyVersion: 2,
     keyId: targetKeyId,
   };
+}
+
+/**
+ * Resolve o formato de escrita transicional do cofre criptografico (§10):
+ * - Em runtime nao-teste, assume 'v1' por padrao ate que o Worker antigo e734b5d
+ *   nao seja mais candidato a rollback (ou 'v2' quando explicitamente configurado).
+ * - Em suites Vitest/test, assume 'v2' por padrao salvo override explicito.
+ * Falha fechado para qualquer valor desconhecido.
+ */
+export function resolvePaymentVaultWriteFormat(): PaymentVaultWriteFormat {
+  const configured = process.env.PAYMENT_VAULT_WRITE_FORMAT?.trim().toLowerCase();
+  if (!configured) {
+    const isTestRuntime =
+      process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+    return isTestRuntime ? "v2" : "v1";
+  }
+
+  if (configured === "v1" || configured === "v2") {
+    return configured;
+  }
+
+  throw new Error(
+    `INVALID_PAYMENT_VAULT_WRITE_FORMAT: Valor '${configured}' invalido. Utilize 'v1' ou 'v2'.`
+  );
+}
+
+/**
+ * Criptografa segredo para persistencia respeitando o formato transicional configurado (§10).
+ * Ambas as variantes utilizam estritamente PAYMENT_CREDENTIALS_ENCRYPTION_KEY (sem fallback).
+ */
+export function encryptConnectionSecretForStorage(
+  plainText: string,
+  context: PaymentSecretContext,
+  options?: { keyId?: string; format?: PaymentVaultWriteFormat }
+): StoredConnectionSecretResult {
+  assertServerOnly();
+  const format = options?.format ?? resolvePaymentVaultWriteFormat();
+  if (format === "v1") {
+    const ciphertext = encryptPaymentSecret(plainText, context.tenantId);
+    return {
+      ciphertext,
+      keyVersion: 1,
+      keyId: "k1",
+    };
+  }
+
+  return encryptConnectionSecret(plainText, context, { keyId: options?.keyId });
 }
 
 /**

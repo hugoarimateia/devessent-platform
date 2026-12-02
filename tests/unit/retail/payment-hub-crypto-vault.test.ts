@@ -4,9 +4,11 @@ import {
   decryptConnectionSecret,
   decryptPaymentSecret,
   encryptConnectionSecret,
+  encryptConnectionSecretForStorage,
   encryptPaymentSecret,
   migrateLegacySecretToV2,
   resolvePaymentKeyring,
+  resolvePaymentVaultWriteFormat,
   rotateConnectionSecret,
   type PaymentSecretContext,
 } from "@/modules/retail/payments";
@@ -72,6 +74,49 @@ describe("Phase 02.2 — Hardening do Credential Vault (Keyring v2, AAD Completo
     process.env.SUPABASE_SERVICE_ROLE_KEY = sharedSecret;
     process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY = sharedSecret;
     expect(() => resolvePaymentKeyring()).toThrow(/SUPABASE_SERVICE_ROLE_KEY/i);
+  });
+
+  it("rejeita chaves repetitivas, placeholders ou com baixa entropia e aceita chave hex forte de 64 chars", () => {
+    delete process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEYS_JSON;
+
+    process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY = "a".repeat(64);
+    expect(() => resolvePaymentKeyring()).toThrow(/entropia|Fail-Closed/i);
+
+    process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY = "0123".repeat(16);
+    expect(() => resolvePaymentKeyring()).toThrow(/entropia|Fail-Closed/i);
+
+    process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY =
+      "changeme_devessent_placeholder_key_material_0123456789abcdef";
+    expect(() => resolvePaymentKeyring()).toThrow(/placeholder|fraco/i);
+
+    process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY =
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    expect(() => resolvePaymentKeyring()).not.toThrow();
+  });
+
+  it("respeita modo transicional PAYMENT_VAULT_WRITE_FORMAT (v1 compativel com rollback vs v2)", () => {
+    process.env.PAYMENT_VAULT_WRITE_FORMAT = "v1";
+    expect(resolvePaymentVaultWriteFormat()).toBe("v1");
+    const v1Stored = encryptConnectionSecretForStorage("TEST-ROLLBACK-V1-001", baseCtx);
+    expect(v1Stored.keyVersion).toBe(1);
+    expect(v1Stored.ciphertext.startsWith("v1:")).toBe(true);
+    expect(decryptPaymentSecret(v1Stored.ciphertext, baseCtx.tenantId)).toBe(
+      "TEST-ROLLBACK-V1-001"
+    );
+
+    process.env.PAYMENT_VAULT_WRITE_FORMAT = "v2";
+    expect(resolvePaymentVaultWriteFormat()).toBe("v2");
+    const v2Stored = encryptConnectionSecretForStorage("TEST-FORWARD-V2-001", baseCtx);
+    expect(v2Stored.keyVersion).toBe(2);
+    expect(v2Stored.ciphertext.startsWith("v2:k1:")).toBe(true);
+    expect(decryptConnectionSecret(v2Stored.ciphertext, baseCtx).plainText).toBe(
+      "TEST-FORWARD-V2-001"
+    );
+
+    process.env.PAYMENT_VAULT_WRITE_FORMAT = "v99";
+    expect(() => resolvePaymentVaultWriteFormat()).toThrow(
+      /INVALID_PAYMENT_VAULT_WRITE_FORMAT/i
+    );
   });
 
   it("rejeita versao desconhecida, keyId desconhecido, ciphertext adulterado e tag adulterada", () => {

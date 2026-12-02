@@ -56,6 +56,28 @@
 ### O que está implementado hoje no Retail Payments
 - **SDK NPM oficial?** **Não.** Zero SDK instalado em `package.json`; comunicação 100% via `fetch()` nativo (compatível com Cloudflare Workers).
 - **APIs Mercado Pago efetivamente chamadas em `MercadoPagoSandboxProvider`:**
-  1. `POST https://api.mercadopago.com/checkout/preferences` — cria preferência hospedada (**Checkout Pro**) usando `sandbox_init_point || init_point`, `external_reference` canônico (`devessent:t:<t>:o:<o>:n:<num> [!NOTE]
+  1. `POST https://api.mercadopago.com/checkout/preferences` — cria preferência hospedada (**Checkout Pro**) usando `sandbox_init_point || init_point`, `external_reference` canônico (`devessent:t:<t>:o:<o>:n:<num>`), `expiration_date_from/to`, `notification_url`, `X-Idempotency-Key` e checagem de `collector_id`.
+  2. `GET https://api.mercadopago.com/v1/payments/{id}` — consulta autoritativa após webhook, verificando `live_mode !== true` e convertendo `transaction_amount` / `transaction_amount_refunded`. *Limitação: ignora `fee_details`, `transaction_details.net_received_amount` e `money_release_date` retornados pelo endpoint.*
+  3. `PUT https://api.mercadopago.com/v1/payments/{id}` (`{ status: "cancelled" }`) — cancelamento pendente.
+  4. `POST https://api.mercadopago.com/v1/payments/{id}/refunds` — estorno total ou parcial com `X-Idempotency-Key`.
+  5. `GET https://api.mercadopago.com/v1/payments/search?external_reference=...` — reconciliação manual por referência externa.
+- **Autenticação & Credenciais:** Armazenadas manualmente por `platform_admin` em `retail_payment_connections` (`seller_account_id`, `access_token_encrypted`, `webhook_secret_encrypted`, `refresh_token_encrypted` nunca preenchido ainda, `public_key` nunca renderizado na vitrine).
+
+### Diferenciação Técnica vs Modelo Comercial DevEssent
+
+| Modalidade Mercado Pago (Docs Oficiais `mercadopago.com.br/developers`) | Como Funciona | O que está no Código Hoje | Compatibilidade com Modelo DevEssent |
+|---|---|---|---|
+| **Checkout Pro** (`/checkout/preferences`) | Redireciona comprador para página hospedada do Mercado Pago | **Implementado (Sandbox)** no Retail Payments | Compatível como **fallback / modo hospedado**, mas **não atende** ao objetivo de checkout transparente dentro da vitrine (§14) |
+| **Checkout Transparente (Payments API `POST /v1/payments`)** | Backend cria cobrança Pix (`payment_method_id: "pix"`) retornando `point_of_interaction.transaction_data` (`qr_code`, `qr_code_base64`) ou Cartão via `card_token` | Apenas `GET /v1/payments/{id}`, `PUT` e `/refunds` existem; `POST /v1/payments` **não implementado** | **Altamente compatível.** Fornece explicitamente `fee_details`, `net_received_amount` e `money_release_date` no JSON da transação (ideal para conciliação real) |
+| **Checkout Transparente (Orders API `POST /v1/orders`)** | Nova API recomendada pelo Mercado Pago para unificar checkout transparente e fluxos captura/processamento | **Não implementado** | Compatível para cobrança transparente, porém a doc oficial aponta retorno financeiro mais enxuto (exigindo **Releases Report** para taxas detalhadas). Na `02.4`, avaliar Orders API + complemento de taxa ou `/v1/payments` conforme estabilidade BR |
+| **Checkout Bricks (`Payment Brick` / `Card Payment Brick`)** | Componentes UI oficiais carregados no navegador (`@mercadopago/sdk-react` ou script oficial MP.js + `public_key` do lojista) que coletam cartão e emitem `token` + `payment_method_id` + `installments` sem enviar PAN/CVV ao servidor | **Não implementado** | **Obrigatório** para cartão transparente no Mercado Pago com escopo PCI mínimo (SAQ-A-EP / SAQ-A equivalente) |
+| **OAuth de Vendedores + PKCE (S256)** | Lojista autoriza o App DevEssent via `auth.mercadopago.com.br/authorization` com `code_challenge`; servidor troca `code` em `POST /oauth/token` obtendo `access_token` (validade ~6 meses / `refresh_token`), `user_id` (`collector_id`) e `public_key` | Cripto PKCE + `state` assinada **já existem** em `payment-crypto.ts`; endpoints/UI OAuth **não implementados** | **Essencial (§8).** Evita que o lojista copie tokens secretos manualmente |
+| **Split de Pagamentos (Marketplace)** | Marketplace retém comissão (`application_fee`) sobre cada venda do lojista | **Não implementado** | **Inadequado / Não desejado (§2, §5).** A DevEssent **não** cobra comissão por venda; todo o líquido pertence 100% ao lojista |
+
+> [!IMPORTANT]
+> **Bug Arquitetural Descoberto na Auditoria (Corrigir obrigatoriamente na `02.2`):**
+> Em [`retail-payment-service.ts`](../src/modules/retail/services/retail-payment-service.ts#L1976-L2237), os métodos `reconcilePayment` e `requestConfirmedRefund` chamam `loadDecryptedActiveConnection(admin, tenantId)` em vez de carregar a conexão pelo campo `retail_payments.connection_id`. Em um hub multiprovedor onde o lojista pode trocar de provedor ao longo do tempo, isso faria um estorno antigo ser enviado ao provedor errado! Na Subfase `02.2`, toda operação pós-criação deve carregar exclusivamente a credencial vinculada a `payment.connectionId`.
+
+> [!NOTE]
 > **Bug Arquitetural Corrigido na Phase `02.2` (Vínculo Histórico Imutável):**
 > A falha original detectada na auditoria `02.1` (`loadDecryptedActiveConnection` chamado por `reconcilePayment` e `requestConfirmedRefund`) foi corrigida em [`retail-payment-service.ts`](../../src/modules/retail/services/retail-payment-service.ts) via `loadDecryptedConnectionById` + [`assertHistoricalPaymentBinding`](../../src/modules/retail/payments/payment-historical-binding.ts): conciliações, estornos, cancelamentos e webhooks agora resolvem estritamente `payment.connectionId` original, sem fallback para a conexão ativa atual.

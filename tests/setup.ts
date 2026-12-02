@@ -29,5 +29,5 @@ if (
   !process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEYS_JSON
 ) {
   process.env.PAYMENT_CREDENTIALS_ENCRYPTION_KEY =
-    "vitest_isolated_payment_vault_key_material_0123456789abcdef";
+    "9f4c2a8e1b7d6035f8e2c4a1d9b7e305a6c8f2d4b1e90735c4a2f8d6e1b90357";
 }

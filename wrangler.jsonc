@@ -17,6 +17,8 @@
     "APP_BACKEND_MODE": "supabase",
     "NEXT_PUBLIC_APP_ENV": "staging",
     "NEXT_PUBLIC_APP_URL": "https://devessent-platform-staging.devessent.workers.dev",
-    "NEXT_PUBLIC_SUPABASE_URL": "https://auebnppzxcvtaaqqlbts.supabase.co"
+    "NEXT_PUBLIC_SUPABASE_URL": "https://auebnppzxcvtaaqqlbts.supabase.co",
+    "PAYMENT_VAULT_WRITE_FORMAT": "v1",
+    "PAYMENT_HUB_MULTICONNECTION_ENABLED": "false"
   }
 }

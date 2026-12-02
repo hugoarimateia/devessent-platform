@@ -4,7 +4,10 @@ import {
   assertHistoricalPaymentBinding,
   buildMercadoPagoWebhookSignature,
   encryptConnectionSecret,
+  MercadoPagoSandboxProvider,
   parseBoundedJson,
+  PayloadTooLargeError,
+  readBoundedRequestBody,
 } from "@/modules/retail/payments";
 import { RetailPermissionService } from "@/modules/retail/permissions/retail-permissions";
 import { RetailPaymentService } from "@/modules/retail/services/retail-payment-service";
@@ -448,5 +451,102 @@ describe("Phase 02.2 — Vinculo Historico Imutavel, RBAC & Anti-DoS", () => {
     expect(() =>
       parseBoundedJson(JSON.stringify(manyKeys), { maxKeys: 100 })
     ).toThrow(/PAYLOAD_TOO_MANY_KEYS/i);
+  });
+
+  it("interrompe streaming HTTP sem Content-Length ao ultrapassar limite de bytes e aceita apenas ts de 10 ou 13 digitos", async () => {
+    let pullCount = 0;
+    let pulledThirdChunk = false;
+    let cancelled = false;
+    const oversizedStream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pullCount += 1;
+          if (pullCount === 1) {
+            controller.enqueue(new Uint8Array(40 * 1024));
+            return;
+          }
+          if (pullCount === 2) {
+            controller.enqueue(new Uint8Array(30 * 1024));
+            return;
+          }
+          pulledThirdChunk = true;
+          controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      },
+      { highWaterMark: 0 }
+    );
+
+    const req = new Request("https://example.test/webhook", {
+      method: "POST",
+      body: oversizedStream,
+      // @ts-expect-error duplex required for streaming body in Node undici Request
+      duplex: "half",
+    });
+
+    await expect(readBoundedRequestBody(req, 64 * 1024)).rejects.toThrow(
+      PayloadTooLargeError
+    );
+    expect(cancelled).toBe(true);
+    expect(pullCount).toBe(2);
+    expect(pulledThirdChunk).toBe(false);
+
+    const mp = new MercadoPagoSandboxProvider();
+    const webhookSecret = "wh_secret_ts_validation_0123456789";
+    const dataId = "mp_ts_check_1";
+    const xRequestId = "req_ts_1";
+    const nowSec = Math.floor(Date.now() / 1000);
+    const nowMs = nowSec * 1000 + 321;
+
+    // 10 digitos (segundos) e 13 digitos (milissegundos) aceitos preservando ts exato no manifest
+    const sig10 = buildMercadoPagoWebhookSignature({
+      dataId,
+      xRequestId,
+      timestampSeconds: nowSec,
+      webhookSecret,
+    });
+    expect(
+      mp.validateWebhookNotification({
+        headers: { "x-signature": sig10, "x-request-id": xRequestId },
+        query: { "data.id": dataId },
+        rawBody: JSON.stringify({ data: { id: dataId } }),
+        webhookSecret,
+        nowTimestampSeconds: nowSec,
+      }).verified
+    ).toBe(true);
+
+    const sig13 = buildMercadoPagoWebhookSignature({
+      dataId,
+      xRequestId,
+      timestampSeconds: nowMs,
+      webhookSecret,
+    });
+    expect(
+      mp.validateWebhookNotification({
+        headers: { "x-signature": sig13, "x-request-id": xRequestId },
+        query: { "data.id": dataId },
+        rawBody: JSON.stringify({ data: { id: dataId } }),
+        webhookSecret,
+        nowTimestampSeconds: nowSec,
+      }).verified
+    ).toBe(true);
+
+    // 9, 11, 12 e 14 digitos explicitamente rejeitados
+    for (const badTs of ["123456789", "12345678901", "123456789012", "12345678901234"]) {
+      expect(() =>
+        mp.validateWebhookNotification({
+          headers: {
+            "x-signature": `ts=${badTs},v1=${"a".repeat(64)}`,
+            "x-request-id": xRequestId,
+          },
+          query: { "data.id": dataId },
+          rawBody: JSON.stringify({ data: { id: dataId } }),
+          webhookSecret,
+          nowTimestampSeconds: nowSec,
+        })
+      ).toThrow(/x-signature inválido/i);
+    }
   });
 });

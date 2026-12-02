@@ -46,6 +46,8 @@ describe("Phase 02.2 — Payment Hub Core Controlled Integration & Migration Con
     expect(m16).toMatch(/ON DELETE RESTRICT/i);
     expect(m16).toMatch(/uq_retail_payment_connections_full_binding/i);
     expect(m16).toMatch(/trg_retail_payments_immutable_binding/i);
+    expect(m16).toMatch(/enforce_retail_payment_connection_immutable_identity/i);
+    expect(m16).toMatch(/trg_retail_payment_connections_immutable_identity/i);
     expect(m16).toMatch(/SET search_path = pg_catalog, public/i);
     expect(m16).toMatch(/REVOKE ALL ON TABLE public\.retail_payment_routing_configs FROM PUBLIC, anon/i);
     expect(m16).toMatch(/REVOKE ALL ON FUNCTION public\.deactivate_retail_payment_connection_tx/i);

@@ -16,6 +16,8 @@ const DEFAULT_JSON_BOUNDS: Required<JsonBoundsOptions> = {
   maxStringLength: 4096,
 };
 
+export class PayloadTooLargeError extends ValidationError {}
+
 /**
  * Rejeita corpos HTTP acima do limite real de bytes antes do JSON.parse() (mitigacao TD-02).
  */
@@ -25,10 +27,70 @@ export function assertRawPayloadByteLimit(
 ): void {
   const actualBytes = new TextEncoder().encode(rawText || "").byteLength;
   if (actualBytes > maxBytes) {
-    throw new ValidationError(
+    throw new PayloadTooLargeError(
       `PAYLOAD_TOO_LARGE: O corpo da requisicao excede o limite de ${maxBytes} bytes.`
     );
   }
+}
+
+/**
+ * Lê o corpo HTTP em streaming interrompendo a leitura imediatamente quando o acumulado
+ * ultrapassa maxBytes, evitando buffering integral na ausência de Content-Length (§13 / TD-02).
+ */
+export async function readBoundedRequestBody(
+  request: Request,
+  maxBytes = DEFAULT_JSON_BOUNDS.maxBytes
+): Promise<string> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader !== null && contentLengthHeader.trim() !== "") {
+    const declaredLength = Number(contentLengthHeader);
+    if (!Number.isFinite(declaredLength) || declaredLength < 0) {
+      throw new ValidationError("Cabecalho Content-Length invalido.");
+    }
+    if (declaredLength > maxBytes) {
+      throw new PayloadTooLargeError(
+        `PAYLOAD_TOO_LARGE: Content-Length (${declaredLength}) excede o limite de ${maxBytes} bytes.`
+      );
+    }
+  }
+
+  if (!request.body) {
+    const fallbackText = await request.text();
+    assertRawPayloadByteLimit(fallbackText, maxBytes);
+    return fallbackText;
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new PayloadTooLargeError(
+          `PAYLOAD_TOO_LARGE: Stream HTTP excedeu o limite real de ${maxBytes} bytes.`
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder("utf-8", { fatal: false }).decode(combined);
 }
 
 /**
