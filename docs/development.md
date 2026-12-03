@@ -1,6 +1,6 @@
 # DevEssent Platform — Guia de Desenvolvimento (Arquitetura Docker-Free)
 
-> **Decisão Permanente ([ADR 004](./decisions/004-docker-free-architecture.md)):** A DevEssent Platform opera nativamente no Windows **sem Docker Desktop e sem WSL2**, usando **Supabase Cloud** como backend oficial de desenvolvimento/homologação e **XAMPP/MariaDB** como alternativa local opcional para UI e testes compatíveis.
+> **Decisão Permanente ([ADR 004](./decisions/004-docker-free-architecture.md)):** A DevEssent Platform adota o modelo **Docker-Free Workstation + Ephemeral Supabase CI QA**: a estação Windows do proprietário opera nativamente **sem Docker Desktop e sem WSL2** (usando **Supabase Cloud** como backend oficial, **XAMPP/MariaDB** opcional offline e binários portáteis cliente PostgreSQL 17 em `D:\DevEssent-Tools\postgresql-17\bin` para backup lógico), enquanto a validação descartável de migrations PostgreSQL roda em runners Linux gratuitos do GitHub Actions (`payment-hub-migration-qa.yml`).
 
 ## 1. Requisitos do Ambiente
 - Windows 10/11 nativo

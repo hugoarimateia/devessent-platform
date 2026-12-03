@@ -1,0 +1,276 @@
+name: DevEssent — Payment Hub Migration QA
+
+on:
+  push:
+    branches:
+      - feat/payment-hub-core
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payment-hub-migration-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ephemeral-postgres-migration-qa:
+    name: Ephemeral Supabase PG 17 QA (Stage 0 -> 000016 -> e734b5d -> App Nova -> 000017 -> Backup/Restore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      APP_BACKEND_MODE: supabase
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3010
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI_EVIDENCE_DIR: /tmp/ci-qa-evidence
+      CI_FIXTURES_PATH: /tmp/devessent-ci-fixtures.json
+
+    steps:
+      - name: Checkout completo do repositório (inclui histórico para worktree e734b5d)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+
+      - name: Configurar Node.js 22 com cache pnpm
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Instalar dependências (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar Supabase CLI v3.1.0 (pinned)
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: "3.1.0"
+
+      - name: Instalar PostgreSQL 17 client tools (pg_dump / pg_restore / psql)
+        shell: bash
+        run: |
+          if ! command -v pg_dump >/dev/null 2>&1 || ! pg_dump --version | grep -qE ' 17\.'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-common ca-certificates curl
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y -qq postgresql-client-17
+          fi
+          if [ -d /usr/lib/postgresql/17/bin ]; then
+            echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Registrar versões das ferramentas e commit verificado
+        shell: bash
+        run: |
+          mkdir -p "$CI_EVIDENCE_DIR"
+          echo "Commit HEAD : $(git rev-parse HEAD)"
+          echo "Node        : $(node --version)"
+          echo "pnpm        : $(pnpm --version)"
+          echo "Supabase CLI: $(supabase --version)"
+          echo "pg_dump     : $(pg_dump --version)"
+          echo "pg_restore  : $(pg_restore --version)"
+          echo "psql        : $(psql --version)"
+
+      - name: Validar suíte offline & contratos SQL no runner antes do banco efêmero
+        shell: bash
+        run: |
+          pnpm check:project
+          pnpm typecheck
+          pnpm exec eslint src/
+          pnpm exec vitest run tests/unit/
+          pnpm exec vitest run tests/integration/payment-hub-core-db.test.ts
+
+      - name: Stage 0 — Subir Supabase efêmero PG 17 somente com migrations 000001..000015 e semear fixtures sintéticas
+        shell: bash
+        run: |
+          QA_WORKDIR="/tmp/devessent-supabase-qa"
+          rm -rf "$QA_WORKDIR"
+          mkdir -p "$QA_WORKDIR/supabase/migrations"
+          cp supabase/config.toml "$QA_WORKDIR/supabase/config.toml"
+          for f in supabase/migrations/202603010000*.sql; do
+            base="$(basename "$f")"
+            if [[ "$base" == *"000016"* ]] || [[ "$base" == *"000017"* ]]; then
+              continue
+            fi
+            cp "$f" "$QA_WORKDIR/supabase/migrations/$base"
+          done
+
+          supabase start --workdir "$QA_WORKDIR" --exclude studio,realtime,edge-runtime,logflare,vector,mailpit
+
+          STATUS_JSON="$(supabase status --workdir "$QA_WORKDIR" -o json)"
+          eval "$(STATUS_JSON="$STATUS_JSON" node -e '
+            const raw = JSON.parse(process.env.STATUS_JSON);
+            const pick = (...keys) => {
+              for (const k of keys) {
+                if (typeof raw[k] === "string" && raw[k].length > 0) return raw[k];
+              }
+              return "";
+            };
+            const apiUrl = pick("API_URL", "api_url");
+            const anon = pick("ANON_KEY", "anon_key", "PUBLISHABLE_KEY", "publishable_key");
+            const srv = pick("SERVICE_ROLE_KEY", "service_role_key", "SECRET_KEY", "secret_key");
+            const dbUrl = pick("DB_URL", "db_url");
+            if (!apiUrl || !anon || !srv || !dbUrl) {
+              console.error("Campos ausentes em supabase status -o json:", Object.keys(raw));
+              process.exit(1);
+            }
+            const u = new URL(apiUrl);
+            if (!["127.0.0.1", "localhost"].includes(u.hostname.toLowerCase())) {
+              console.error("API_URL não loopback bloqueada:", apiUrl);
+              process.exit(1);
+            }
+            console.log("SB_API_URL=" + JSON.stringify(apiUrl));
+            console.log("SB_ANON_KEY=" + JSON.stringify(anon));
+            console.log("SB_SERVICE_KEY=" + JSON.stringify(srv));
+            console.log("SB_DB_URL=" + JSON.stringify(dbUrl));
+          ')"
+
+          CRYPTO_KEY="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
+          echo "::add-mask::$SB_ANON_KEY"
+          echo "::add-mask::$SB_SERVICE_KEY"
+          echo "::add-mask::$SB_DB_URL"
+          echo "::add-mask::$CRYPTO_KEY"
+
+          {
+            echo "PAYMENT_HUB_QA_MODE=ci-ephemeral"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$SB_API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$SB_ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SB_SERVICE_KEY"
+            echo "EPHEMERAL_QA_DB_URL=$SB_DB_URL"
+            echo "PAYMENT_CREDENTIALS_ENCRYPTION_KEY=$CRYPTO_KEY"
+          } > /tmp/devessent-ci-qa.env
+          chmod 600 /tmp/devessent-ci-qa.env
+
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          pnpm exec tsx scripts/ci/stage0-audit-and-seed.ts
+
+      - name: Stage 1 — Aplicar exclusivamente migration 000016 e auditar schema pré vs pós-000016
+        shell: bash
+        run: |
+          QA_WORKDIR="/tmp/devessent-supabase-qa"
+          cp supabase/migrations/20260301000016_retail_payment_hub_core.sql "$QA_WORKDIR/supabase/migrations/"
+          supabase migration up --workdir "$QA_WORKDIR" --yes
+
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          pnpm exec tsx scripts/ci/stage1-audit-diff.ts
+
+      - name: Compatibilidade Real Aplicação Antiga (worktree e734b5d HTTP + Serviços pós-000016)
+        shell: bash
+        run: |
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+
+          WT_DIR="/tmp/wt-e734b5d"
+          git worktree remove --force "$WT_DIR" >/dev/null 2>&1 || true
+          git worktree add --detach "$WT_DIR" e734b5d40d84cab9e178824b3e822cf3aed06255
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$WT_DIR/node_modules"
+
+          SERVER_PID=""
+          cleanup_legacy() {
+            if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
+              kill "$SERVER_PID" || true
+              wait "$SERVER_PID" 2>/dev/null || true
+            fi
+            rm -rf "$WT_DIR"
+            git worktree prune || true
+          }
+          trap cleanup_legacy EXIT
+
+          cd "$WT_DIR"
+          export NEXT_PUBLIC_APP_URL="http://127.0.0.1:3010"
+          export LEGACY_APP_BASE_URL="http://127.0.0.1:3010"
+          export LEGACY_E734B5D_EXPECTED_CWD="$WT_DIR"
+
+          pnpm exec next build
+          cp "$GITHUB_WORKSPACE/scripts/ci/verify-legacy-e734b5d.ts" "$WT_DIR/_ci_verify_legacy.ts"
+          nohup pnpm exec next start -H 127.0.0.1 -p 3010 > /tmp/e734b5d-server.log 2>&1 &
+          SERVER_PID=$!
+
+          READY=0
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:3010/api/health" >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::Servidor Next.js e734b5d não ficou pronto em :3010"
+            cat /tmp/e734b5d-server.log || true
+            exit 1
+          fi
+
+          pnpm exec tsx _ci_verify_legacy.ts
+
+      - name: Stage 1 App Nova — Executar suíte real (v1 / multiconnection=false / RLS JWTs / RPCs / Crypto)
+        shell: bash
+        run: |
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          export PAYMENT_HUB_QA_STAGE=1
+          export PAYMENT_VAULT_WRITE_FORMAT=v1
+          export PAYMENT_HUB_MULTICONNECTION_ENABLED=false
+          export QA_REPORT_OUTPUT_PATH="$CI_EVIDENCE_DIR/app-stage1-report.json"
+          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts
+
+      - name: Stage 2 — Aplicar migration 000017 e validar multiconexão, concorrência 23505 e preservação histórica
+        shell: bash
+        run: |
+          QA_WORKDIR="/tmp/devessent-supabase-qa"
+          cp supabase/migrations/20260301000017_retail_payment_hub_enable_multiconnection.sql "$QA_WORKDIR/supabase/migrations/"
+          supabase migration up --workdir "$QA_WORKDIR" --yes
+
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          export PAYMENT_HUB_QA_STAGE=2
+          export PAYMENT_VAULT_WRITE_FORMAT=v1
+          export QA_REPORT_OUTPUT_PATH="$CI_EVIDENCE_DIR/app-stage2-report.json"
+          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts
+
+      - name: Drill Real de Backup e Restauração em Banco Independente (pg_dump / pg_restore / psql)
+        shell: bash
+        run: |
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          bash scripts/ci/backup-restore-drill.sh
+
+      - name: Gerar resumo e validar ausência absoluta de segredos nos artefatos
+        if: always()
+        shell: bash
+        run: |
+          if [ -f /tmp/devessent-ci-qa.env ]; then
+            set -a
+            source /tmp/devessent-ci-qa.env
+            set +a
+          fi
+          pnpm exec tsx scripts/ci/generate-ci-summary.ts
+
+      - name: Publicar artefato técnico sanitizado (retenção mínima 7 dias)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: payment-hub-ephemeral-qa-evidence
+          path: /tmp/ci-qa-evidence
+          retention-days: 7
+
+      - name: Encerrar e limpar infraestrutura efêmera do runner
+        if: always()
+        shell: bash
+        run: |
+          supabase stop --workdir /tmp/devessent-supabase-qa --no-backup >/dev/null 2>&1 || true
+          rm -rf /tmp/devessent-supabase-qa /tmp/wt-e734b5d /tmp/devessent-drill-dumps /tmp/devessent-ci-qa.env /tmp/devessent-ci-fixtures.json /tmp/e734b5d-server.log
+          git worktree prune >/dev/null 2>&1 || true

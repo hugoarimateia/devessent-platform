@@ -17,7 +17,10 @@ const PROTECTED_NON_QA_PROJECT_REFS = new Set([
   "hhjqlkickedbnlbuxwlo", // BrokeOS
 ]);
 
+export type QaTargetMode = "cloud-qa" | "ci-ephemeral";
+
 export interface ValidatedMigrationQaEnv {
+  mode?: "cloud-qa";
   envFilePath: string;
   projectRef: string;
   supabaseUrl: string;
@@ -26,6 +29,22 @@ export interface ValidatedMigrationQaEnv {
   serviceRoleKey: string;
   paymentEncryptionKey: string;
 }
+
+export interface ValidatedEphemeralCiQaEnv {
+  mode: "ci-ephemeral";
+  supabaseUrl: string;
+  supabaseHost: string;
+  anonKey: string;
+  serviceRoleKey: string;
+  paymentEncryptionKey: string;
+  dbUrl?: string;
+}
+
+export type ActivePaymentHubQaEnv =
+  | (ValidatedMigrationQaEnv & { mode: "cloud-qa" })
+  | ValidatedEphemeralCiQaEnv;
+
+const EPHEMERAL_CI_LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 function extractJwtProjectRef(token: string): string | null {
   const parts = token.split(".");
@@ -230,6 +249,7 @@ export function loadAndValidateMigrationQaEnv(options?: {
   }
 
   return {
+    mode: "cloud-qa",
     envFilePath,
     projectRef: ref,
     supabaseUrl,
@@ -238,4 +258,183 @@ export function loadAndValidateMigrationQaEnv(options?: {
     serviceRoleKey,
     paymentEncryptionKey,
   };
+}
+
+function assertNoProtectedRefInUrlOrJwt(rawValue: string, label: string): void {
+  const lower = rawValue.toLowerCase();
+  if (lower.includes(".supabase.co") || lower.includes(".supabase.in")) {
+    throw new Error(
+      `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): ${label} aponta para infraestrutura Supabase Cloud remota (${rawValue}), estritamente proibida no modo ci-ephemeral.`
+    );
+  }
+  for (const protectedRef of PROTECTED_NON_QA_PROJECT_REFS) {
+    if (lower.includes(protectedRef)) {
+      throw new Error(
+        `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): ${label} referencia projeto protegido '${protectedRef}'.`
+      );
+    }
+  }
+}
+
+export function assertEphemeralCiLocalSupabaseUrl(rawUrl: string): {
+  url: string;
+  host: string;
+} {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) {
+    throw new Error(
+      "BLOQUEIO CI EFÊMERO: NEXT_PUBLIC_SUPABASE_URL ausente."
+    );
+  }
+  assertNoProtectedRefInUrlOrJwt(trimmed, "NEXT_PUBLIC_SUPABASE_URL");
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(
+      `BLOQUEIO CI EFÊMERO: NEXT_PUBLIC_SUPABASE_URL inválida ('${trimmed}').`
+    );
+  }
+
+  if (parsed.protocol !== "http:") {
+    throw new Error(
+      `BLOQUEIO CI EFÊMERO: Protocolo '${parsed.protocol}' não autorizado (exige http://127.0.0.1:<port> ou http://localhost:<port>).`
+    );
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!EPHEMERAL_CI_LOOPBACK_HOSTS.has(host)) {
+    throw new Error(
+      `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): Host '${host}' não é endpoint local autorizado do runner (somente 127.0.0.1 ou localhost).`
+    );
+  }
+
+  return {
+    url: parsed.origin,
+    host,
+  };
+}
+
+export function assertEphemeralCiLocalDbUrl(rawDbUrl: string): string {
+  const trimmed = (rawDbUrl || "").trim();
+  if (!trimmed) {
+    throw new Error("BLOQUEIO CI EFÊMERO: URL PostgreSQL local ausente.");
+  }
+  assertNoProtectedRefInUrlOrJwt(trimmed, "EPHEMERAL_QA_DB_URL");
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("BLOQUEIO CI EFÊMERO: URL PostgreSQL local malformada.");
+  }
+
+  if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") {
+    throw new Error(
+      `BLOQUEIO CI EFÊMERO: Protocolo DB '${parsed.protocol}' inválido para conexão PostgreSQL.`
+    );
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!EPHEMERAL_CI_LOOPBACK_HOSTS.has(host)) {
+    throw new Error(
+      `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): Host PostgreSQL '${host}' não é loopback local do runner (somente 127.0.0.1 ou localhost).`
+    );
+  }
+
+  return trimmed;
+}
+
+export function loadAndValidateEphemeralCiQaEnv(options?: {
+  env?: NodeJS.ProcessEnv;
+}): ValidatedEphemeralCiQaEnv {
+  const envVars = options?.env ?? process.env;
+  const qaMode = (envVars.PAYMENT_HUB_QA_MODE || "").trim().toLowerCase();
+  if (qaMode !== "ci-ephemeral") {
+    throw new Error(
+      `BLOQUEIO CI EFÊMERO: PAYMENT_HUB_QA_MODE deve ser 'ci-ephemeral' (recebido: '${qaMode || "vazio"}').`
+    );
+  }
+
+  const isCiContext =
+    (envVars.CI || "").trim().toLowerCase() === "true" ||
+    (envVars.DEVESSENT_ALLOW_LOCAL_EPHEMERAL_QA || "").trim().toLowerCase() === "true";
+  if (!isCiContext) {
+    throw new Error(
+      "BLOQUEIO CI EFÊMERO (Fail-Closed): Modo ci-ephemeral requer CI=true (runner de CI) ou DEVESSENT_ALLOW_LOCAL_EPHEMERAL_QA=true."
+    );
+  }
+
+  if ((envVars.APP_BACKEND_MODE || "supabase").trim() !== "supabase") {
+    throw new Error(
+      "CONFLITO DE AMBIENTE CI EFÊMERO: APP_BACKEND_MODE deve ser 'supabase'."
+    );
+  }
+
+  const appEnv = (envVars.NEXT_PUBLIC_APP_ENV || "").trim().toLowerCase();
+  if (appEnv !== "test") {
+    throw new Error(
+      `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): NEXT_PUBLIC_APP_ENV deve ser 'test' (recebido: '${appEnv || "vazio"}').`
+    );
+  }
+
+  const { url, host } = assertEphemeralCiLocalSupabaseUrl(
+    envVars.NEXT_PUBLIC_SUPABASE_URL || ""
+  );
+
+  const anonKey = (envVars.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  const serviceRoleKey = (envVars.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (anonKey.length < 20 || serviceRoleKey.length < 20) {
+    throw new Error(
+      "BLOQUEIO CI EFÊMERO: Chaves Supabase locais (ANON/SERVICE_ROLE) inválidas ou ausentes."
+    );
+  }
+
+  for (const [label, token] of [
+    ["NEXT_PUBLIC_SUPABASE_ANON_KEY", anonKey],
+    ["SUPABASE_SERVICE_ROLE_KEY", serviceRoleKey],
+  ] as const) {
+    const jwtRef = extractJwtProjectRef(token);
+    if (jwtRef && PROTECTED_NON_QA_PROJECT_REFS.has(jwtRef)) {
+      throw new Error(
+        `BLOQUEIO CRÍTICO (CI Efêmero Fail-Closed): ${label} pertence ao projeto Cloud protegido '${jwtRef}'.`
+      );
+    }
+  }
+
+  const paymentEncryptionKey = (
+    envVars.PAYMENT_CREDENTIALS_ENCRYPTION_KEY || ""
+  ).trim();
+  assertStrongQaEncryptionKey(paymentEncryptionKey, serviceRoleKey);
+
+  const rawDbUrl = (envVars.EPHEMERAL_QA_DB_URL || envVars.DATABASE_URL || "").trim();
+  const dbUrl = rawDbUrl ? assertEphemeralCiLocalDbUrl(rawDbUrl) : undefined;
+
+  return {
+    mode: "ci-ephemeral",
+    supabaseUrl: url,
+    supabaseHost: host,
+    anonKey,
+    serviceRoleKey,
+    paymentEncryptionKey,
+    dbUrl,
+  };
+}
+
+export function resolveActivePaymentHubQaEnv(options?: {
+  env?: NodeJS.ProcessEnv;
+  projectRoot?: string;
+}): ActivePaymentHubQaEnv | null {
+  const envVars = options?.env ?? process.env;
+  if ((envVars.PAYMENT_HUB_QA_MODE || "").trim().toLowerCase() === "ci-ephemeral") {
+    return loadAndValidateEphemeralCiQaEnv({ env: envVars });
+  }
+  if ((envVars.PAYMENT_HUB_CLOUD_QA_TEST || "").trim().toLowerCase() === "true") {
+    return {
+      ...loadAndValidateMigrationQaEnv({ projectRoot: options?.projectRoot }),
+      mode: "cloud-qa",
+    };
+  }
+  return null;
 }

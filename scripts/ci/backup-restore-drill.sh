@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Drill real de backup lÃ³gico (pg_dump) e restauraÃ§Ã£o independente (pg_restore + psql)
+# Exclusivo do runner efÃªmero de CI (fail-closed contra qualquer host nÃ£o-loopback).
+
+DB_URL="${EPHEMERAL_QA_DB_URL:-}"
+if [ -z "$DB_URL" ]; then
+  echo "::error::EPHEMERAL_QA_DB_URL nÃ£o definido."
+  exit 1
+fi
+
+# Valida host estritamente loopback via Node URL parser (fail-closed)
+eval "$(node -e '
+const u = new URL(process.env.EPHEMERAL_QA_DB_URL);
+const host = u.hostname.toLowerCase();
+if (!["127.0.0.1", "localhost"].includes(host)) {
+  console.error("BLOQUEIO CRÃTICO: backup-restore-drill sÃ³ aceita PostgreSQL local do runner:", host);
+  process.exit(1);
+}
+const q = (s) => JSON.stringify(String(s));
+console.log("export PGHOST=" + q(u.hostname));
+console.log("export PGPORT=" + q(u.port || "54322"));
+console.log("export PGUSER=" + q(decodeURIComponent(u.username || "postgres")));
+console.log("export PGPASSWORD=" + q(decodeURIComponent(u.password || "postgres")));
+console.log("export SRC_DB=" + q((u.pathname || "/postgres").replace(/^\//, "") || "postgres"));
+')"
+export PGSSLMODE=disable
+
+EVIDENCE_DIR="${CI_EVIDENCE_DIR:-/tmp/ci-qa-evidence}"
+DUMP_DIR="/tmp/devessent-drill-dumps"
+RESTORE_DB="devessent_restore_drill"
+mkdir -p "$EVIDENCE_DIR" "$DUMP_DIR"
+
+cleanup() {
+  PGDATABASE=postgres psql -X -v ON_ERROR_STOP=0 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${RESTORE_DB}' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
+  PGDATABASE=postgres psql -X -v ON_ERROR_STOP=0 -c "DROP DATABASE IF EXISTS ${RESTORE_DB};" >/dev/null 2>&1 || true
+  rm -rf "$DUMP_DIR"
+}
+trap cleanup EXIT
+
+PG_DUMP_VER="$(pg_dump --version)"
+PG_RESTORE_VER="$(pg_restore --version)"
+PSQL_VER="$(psql --version)"
+echo "Ferramentas nativas: $PG_DUMP_VER | $PG_RESTORE_VER | $PSQL_VER"
+
+METRICS_SQL="
+SELECT json_build_object(
+  'authUsersCount', (SELECT count(*)::int FROM auth.users),
+  'tenantsCount', (SELECT count(*)::int FROM public.tenants),
+  'profilesCount', (SELECT count(*)::int FROM public.profiles),
+  'retailOrdersCount', (SELECT count(*)::int FROM public.retail_orders),
+  'retailPaymentsCount', (SELECT count(*)::int FROM public.retail_payments),
+  'retailPaymentsSumCents', COALESCE((SELECT sum(amount_cents)::bigint FROM public.retail_payments), 0),
+  'connectionsCount', (SELECT count(*)::int FROM public.retail_payment_connections),
+  'routingCount', (SELECT count(*)::int FROM public.retail_payment_routing_configs),
+  'publicTriggersCount', (SELECT count(*)::int FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal),
+  'publicConstraintsCount', (SELECT count(*)::int FROM pg_constraint con JOIN pg_namespace n ON n.oid=con.connamespace WHERE n.nspname='public'),
+  'forceRlsPublicCount', (SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relforcerowsecurity),
+  'publicPoliciesCount', (SELECT count(*)::int FROM pg_policies WHERE schemaname='public'),
+  'publicFunctionsCount', (SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public')
+);
+"
+
+SRC_METRICS="$(PGDATABASE="$SRC_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
+echo "Origem ($SRC_DB) mÃ©tricas capturadas."
+
+# 1. Dumps lÃ³gicos (schemas dependentes auth/storage/extensions + dados auth/storage + public completo)
+PGDATABASE="$SRC_DB" pg_dump --format=custom --schema-only --schema=auth --schema=storage --schema=extensions -f "$DUMP_DIR/support-schemas.dump"
+PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.users" --table="auth.identities" -f "$DUMP_DIR/auth-data.dump"
+PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=storage --table="storage.buckets" -f "$DUMP_DIR/storage-buckets.dump"
+PGDATABASE="$SRC_DB" pg_dump --format=custom --schema=public -f "$DUMP_DIR/public-full.dump"
+
+# 2. Cria banco destino independente limpo
+PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS ${RESTORE_DB};"
+PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${RESTORE_DB};"
+
+# 3. Prepara schemas auxiliares e extensÃµes (pgcrypto) antes da restauraÃ§Ã£o
+PGDATABASE="$RESTORE_DB" psql -X -v ON_ERROR_STOP=1 -c "
+  CREATE SCHEMA IF NOT EXISTS extensions;
+  CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+"
+# Restaura suporte (auth/storage/extensions DDL); alguns objetos internos gerenciados podem existir previamente
+PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges "$DUMP_DIR/support-schemas.dump" 2>"$DUMP_DIR/support-restore.stderr" || true
+
+# Garante que schemas/tabelas essenciais auth e public funcionem mesmo se algum objeto interno de storage exigir privilÃ©gio de extensÃ£o Supabase
+AUTH_USERS_OK="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -c "SELECT to_regclass('auth.users') IS NOT NULL;")"
+if [ "$AUTH_USERS_OK" != "t" ]; then
+  echo "::error::Falha ao restaurar estrutura de auth.users em ${RESTORE_DB}"
+  cat "$DUMP_DIR/support-restore.stderr" || true
+  exit 1
+fi
+
+PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/auth-data.dump"
+PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/storage-buckets.dump" 2>/dev/null || true
+
+# 4. Restaura schema + dados + triggers + RLS + constraints + RPCs do schema public
+if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges -v "$DUMP_DIR/public-full.dump" 2>"$DUMP_DIR/public-restore.log"; then
+  echo "::error::Falha na restauraÃ§Ã£o de public-full.dump em ${RESTORE_DB}:"
+  tail -n 50 "$DUMP_DIR/public-restore.log" || true
+  exit 1
+fi
+
+DST_METRICS="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
+
+# 5. Valida igualdade exata de mÃ©tricas + integridade criptogrÃ¡fica do registro restaurado
+RESTORED_CIPHER_JSON="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "
+  SELECT json_build_object(
+    'id', id,
+    'tenantId', tenant_id,
+    'storeId', store_id,
+    'provider', provider,
+    'environment', environment,
+    'cipher', access_token_encrypted
+  )
+  FROM public.retail_payment_connections
+  WHERE access_token_encrypted IS NOT NULL
+  ORDER BY created_at ASC
+  LIMIT 1;
+")"
+
+SRC_METRICS="$SRC_METRICS" DST_METRICS="$DST_METRICS" RESTORED_CIPHER_JSON="$RESTORED_CIPHER_JSON" \
+PG_DUMP_VER="$PG_DUMP_VER" PG_RESTORE_VER="$PG_RESTORE_VER" PSQL_VER="$PSQL_VER" \
+pnpm exec tsx -e '
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { decryptConnectionSecret } from "./src/modules/retail/payments";
+
+const src = JSON.parse(process.env.SRC_METRICS!);
+const dst = JSON.parse(process.env.DST_METRICS!);
+for (const key of Object.keys(src)) {
+  assert.equal(dst[key], src[key], `DivergÃªncia apÃ³s restauraÃ§Ã£o em ${key}: src=${src[key]} dst=${dst[key]}`);
+}
+const rec = JSON.parse(process.env.RESTORED_CIPHER_JSON!);
+const dec = decryptConnectionSecret(rec.cipher, {
+  tenantId: rec.tenantId,
+  storeId: rec.storeId,
+  connectionId: rec.id,
+  provider: rec.provider,
+  environment: rec.environment,
+  field: "access_token",
+});
+assert(dec.plainText.startsWith("TEST-DEVESSENT-"), "Segredo sintÃ©tico restaurado decifrado com sucesso");
+
+const evidenceDir = process.env.CI_EVIDENCE_DIR || "/tmp/ci-qa-evidence";
+fs.writeFileSync(
+  path.join(evidenceDir, "backup-restore-drill.json"),
+  JSON.stringify({
+    executedAt: new Date().toISOString(),
+    tools: {
+      pgDump: process.env.PG_DUMP_VER,
+      pgRestore: process.env.PG_RESTORE_VER,
+      psql: process.env.PSQL_VER,
+    },
+    sourceMetrics: src,
+    restoredMetrics: dst,
+    exactParityVerified: true,
+    encryptedCredentialRestoredAndDecrypted: true,
+    restoredCipherFormatVersion: dec.formatVersion,
+  }, null, 2),
+  "utf-8"
+);
+console.log("âœ… Backup & Restore drill 100% validado com paridade exata e integridade criptogrÃ¡fica.");
+'

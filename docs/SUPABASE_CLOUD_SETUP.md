@@ -10,11 +10,12 @@ Este documento define o procedimento oficial para provisionar e operar a **DevEs
 
 | Ambiente | Finalidade | Dados Permitidos | `AUTHORIZED_SANDBOX_PROJECT_ID` |
 |---|---|---|---|
-| **Supabase Cloud QA (`devessent-platform-migration-qa`)** | Ambiente técnico permanente de validação de migrations, RLS, RPCs, concorrência e restauração (configurado em `.env.migration-qa.local`, guardado por `scripts/lib/migration-qa-env.ts`) | Exclusivamente fixtures sintéticas descartáveis; proibido copiar credenciais/usuários do Staging | Isolado por `.env.migration-qa.local` (`NEXT_PUBLIC_APP_ENV=test`) |
+| **Ephemeral Supabase CI QA (`.github/workflows/payment-hub-migration-qa.yml`)** | Runner Linux gratuito GitHub Actions com PostgreSQL `17` efêmero (`supabase start`), executando `000001`–`000017`, `e734b5d`, RLS com JWTs e backup/restore `pg_dump` 17 sem consumir cota Cloud | Exclusivamente chaves e fixtures sintéticas efêmeras; guard `ci-ephemeral` bloqueia qualquer `.supabase.co` ou projeto protegido | Modo explícito `PAYMENT_HUB_QA_MODE=ci-ephemeral` (`http://127.0.0.1:<port>`) |
+| **Supabase Cloud QA Dedicado *(opcional futuro)*** | Caso exista cota gratuita legítima futura (`devessent-platform-migration-qa` via `.env.migration-qa.local`, guardado por `scripts/lib/migration-qa-env.ts`) | Exclusivamente fixtures sintéticas descartáveis; proibido copiar credenciais/usuários do Staging | Isolado por `.env.migration-qa.local` (`NEXT_PUBLIC_APP_ENV=test`) |
 | **Supabase Cloud Staging (`auebnppzxcvtaaqqlbts`)** | Validação de migrations homologadas, Auth (SMTP real), Storage, RLS e QA antes de release | Dados de QA / homologação controlada | Opcional (somente se autorizado explicitamente) |
 | **Supabase Cloud Production** | Operação comercial real com empresas e usuários reais | Exclusivamente dados reais de clientes | **NUNCA definir / Proibido executar seeds Sandbox** |
 
-> **Nota sobre cota gratuita Supabase:** o limite de **2 projetos ativos gratuitos** é por conta de usuário administrador somando todas as organizações (`hugoarimateia`: `auebnppzxcvtaaqqlbts` + `guppedddwnuvluhiaaas` = `2/2`). Para criar o projeto QA a custo R$ 0,00 sem plano Pro, é necessário liberar 1 slot ativo ou provisionar o projeto em uma conta/organização Supabase dedicada a QA.
+> **Nota sobre cota gratuita Supabase & Ephemeral CI QA:** o limite de **2 projetos ativos gratuitos** é contabilizado por conta de usuário administrador somando todas as organizações (`hugoarimateia`: `auebnppzxcvtaaqqlbts` + `guppedddwnuvluhiaaas` = `2/2`). Por isso, adotamos **Ephemeral Supabase CI QA via GitHub Actions** conforme [ADR 004](./decisions/004-docker-free-architecture.md) (custo R$ 0,00, sem pausar projetos e sem Docker no Windows).
 
 ---
 

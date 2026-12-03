@@ -1,15 +1,15 @@
 # DevEssent Platform — Modelo de Banco de Dados
 
 ## 1. Visão Geral
-O banco de dados da DevEssent Platform utiliza PostgreSQL 17 gerenciado via **Supabase Cloud** (arquitetura Docker-free conforme [ADR 004](./decisions/004-docker-free-architecture.md)). Todas as operações com mutação estrutural são versionadas através de migrações SQL no diretório `supabase/migrations/`.
+O banco de dados da DevEssent Platform utiliza PostgreSQL 17 gerenciado via **Supabase Cloud** (arquitetura Docker-Free Workstation + Ephemeral Supabase CI QA conforme [ADR 004](./decisions/004-docker-free-architecture.md)). Todas as operações com mutação estrutural são versionadas através de migrações SQL no diretório `supabase/migrations/`.
 
-### Fluxo Oficial com Supabase CLI `v3.1.0` (Sem Docker)
+### Fluxo Oficial com Supabase CLI `v3.1.0` (Windows Sem Docker + CI Efêmero)
 - **Listar histórico remoto:** `pnpm exec supabase migration list --remote`
 - **Dry-run seguro de migrations:** `pnpm exec supabase db push --dry-run --remote` (ou `--workdir <pasta-isolada>` quando migrations Expand-and-Contract como `000016`/`000017` precisarem de aplicação separada)
 - **Consultas read-only em Staging:** `pnpm exec supabase db query --remote --read-only "<SQL>"`
 - **Geração de tipos TypeScript:** `pnpm db:types` (`supabase gen types typescript --remote`)
-- **Backup lógico sem Docker:** utilizar ferramentas cliente nativas PostgreSQL 17 (`pg_dump` / `pg_restore` 17.x via `PostgreSQL.PostgreSQL.17`, ver [DEPLOYMENT_AND_ROLLBACK.md](./operations/DEPLOYMENT_AND_ROLLBACK.md#procedimento-oficial-de-ferramentas-nativas-postgresql-17-no-windows-sem-docker)), pois `supabase db dump` na CLI `v3.1.0` exige Docker local.
-- *(Nota: `supabase start`, `supabase db diff` e `supabase db dump` na CLI v3 dependem de Docker local e são substituídos pelo projeto Cloud QA dedicado `devessent-platform-migration-qa` e consultas `--remote`.)*
+- **Backup lógico no Windows (sem Docker):** utilizar os binários portáteis PostgreSQL `17.12` em `D:\DevEssent-Tools\postgresql-17\bin\{pg_dump,pg_restore,psql}.exe` (ver [DEPLOYMENT_AND_ROLLBACK.md](./operations/DEPLOYMENT_AND_ROLLBACK.md#procedimento-seguro-de-backup-lógico-oficial-do-staging-pré-gate-2)).
+- **Validação DDL real antes de Staging:** executada via [`.github/workflows/payment-hub-migration-qa.yml`](../.github/workflows/payment-hub-migration-qa.yml) em stack PostgreSQL `17` efêmera do GitHub Actions (`supabase start` / `supabase migration up` no runner Linux descartável), preservando também o suporte a projeto Cloud QA dedicado caso haja cota gratuita futura.
 
 ```mermaid
 erDiagram

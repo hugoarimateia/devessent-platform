@@ -4,7 +4,10 @@ import * as path from "path";
 import { describe, expect, it } from "vitest";
 import {
   assertDisposableMigrationQaProjectRef,
+  assertEphemeralCiLocalDbUrl,
+  assertEphemeralCiLocalSupabaseUrl,
   assertQaWriteTargetRef,
+  loadAndValidateEphemeralCiQaEnv,
   loadAndValidateMigrationQaEnv,
 } from "../../../scripts/lib/migration-qa-env";
 import { AUTHORIZED_STAGING_PROJECT_REF } from "../../../scripts/lib/staging-env";
@@ -182,5 +185,63 @@ describe("Phase 02.2.1 — Fail-Closed Guard do Ambiente Isolado de QA de Migrat
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("valida o modo ci-ephemeral aceitando exclusivamente endpoints locais do runner e bloqueando Cloud/Staging", () => {
+    const makeJwt = (ref: string) => {
+      const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+      const payload = Buffer.from(JSON.stringify({ ref, role: "anon" })).toString("base64url");
+      return `${header}.${payload}.sig_${"y".repeat(20)}`;
+    };
+
+    const validEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      CI: "true",
+      PAYMENT_HUB_QA_MODE: "ci-ephemeral",
+      APP_BACKEND_MODE: "supabase",
+      NEXT_PUBLIC_APP_ENV: "test",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: makeJwt("local"),
+      SUPABASE_SERVICE_ROLE_KEY: makeJwt("local"),
+      PAYMENT_CREDENTIALS_ENCRYPTION_KEY:
+        "7a9c1e3b5d7f902468ace013579bdf2468ace013579bdf2468ace013579bdf11",
+      EPHEMERAL_QA_DB_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    };
+
+    const validated = loadAndValidateEphemeralCiQaEnv({ env: validEnv });
+    expect(validated.mode).toBe("ci-ephemeral");
+    expect(validated.supabaseUrl).toBe("http://127.0.0.1:54321");
+    expect(validated.supabaseHost).toBe("127.0.0.1");
+
+    expect(() =>
+      assertEphemeralCiLocalSupabaseUrl(`https://${AUTHORIZED_STAGING_PROJECT_REF}.supabase.co`)
+    ).toThrow(/BLOQUEIO CRÍTICO/i);
+    expect(() =>
+      assertEphemeralCiLocalSupabaseUrl("https://guppedddwnuvluhiaaas.supabase.co")
+    ).toThrow(/BLOQUEIO CRÍTICO/i);
+    expect(() =>
+      assertEphemeralCiLocalSupabaseUrl("http://10.0.0.15:54321")
+    ).toThrow(/endpoint local autorizado/i);
+    expect(() =>
+      assertEphemeralCiLocalDbUrl(`postgresql://postgres:pass@db.${AUTHORIZED_STAGING_PROJECT_REF}.supabase.co:5432/postgres`)
+    ).toThrow(/BLOQUEIO CRÍTICO/i);
+
+    expect(() =>
+      loadAndValidateEphemeralCiQaEnv({
+        env: { ...validEnv, NEXT_PUBLIC_APP_ENV: "staging" },
+      })
+    ).toThrow(/NEXT_PUBLIC_APP_ENV/i);
+
+    expect(() =>
+      loadAndValidateEphemeralCiQaEnv({
+        env: { ...validEnv, SUPABASE_SERVICE_ROLE_KEY: makeJwt(AUTHORIZED_STAGING_PROJECT_REF) },
+      })
+    ).toThrow(/projeto Cloud protegido/i);
+
+    expect(() =>
+      loadAndValidateEphemeralCiQaEnv({
+        env: { ...validEnv, CI: undefined, DEVESSENT_ALLOW_LOCAL_EPHEMERAL_QA: undefined },
+      })
+    ).toThrow(/requer CI=true/i);
   });
 });

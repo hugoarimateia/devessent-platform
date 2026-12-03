@@ -106,27 +106,38 @@ O projeto Staging `auebnppzxcvtaaqqlbts` roda atualmente em **Plano Free** (`doc
 | **Inventário de Segredos** | Cofre local ignorado pelo Git (`.env.staging.local`, `local-test/staging/.credentials.staging.local.json`) + Cloudflare Secrets | Cópia de segurança offline cifrada fora do repositório sob guarda do proprietário | Nunca registrar valores de tokens, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` ou senhas em Markdown/Git. |
 
 ### Procedimento Oficial de Ferramentas Nativas PostgreSQL 17 no Windows (Sem Docker)
-O servidor PostgreSQL do Supabase Cloud Staging executa **PostgreSQL `17.11.0.019`**. Como `pg_dump` exige versão major igual ou superior à do servidor (`>= 17`, preferencialmente `17.x`) e `supabase db dump` da CLI `v3.1.0` requer Docker, o procedimento oficial no Windows sem Docker é:
-1. **Instalação não invasiva apenas das ferramentas cliente (`pg_dump`, `pg_restore`, `psql`):**
-   - Pacote oficial verificado no `winget`: `PostgreSQL.PostgreSQL.17` (`17.12-2`, EnterpriseDB Windows x64).
-   - **Opção recomendada (sem instalar serviço PostgreSQL local):** baixar o instalador oficial PostgreSQL 17 (`https://get.enterprisedb.com/postgresql/postgresql-17.12-2-windows-x64.exe`, ou os binários ZIP portáteis PostgreSQL 17 do EDB) e selecionar **exclusivamente `Command Line Tools`** (desmarcando *PostgreSQL Server*, *pgAdmin* e *Stack Builder*).
-   - Alternativa via `winget` (se desejar instalação padrão): `winget install --id PostgreSQL.PostgreSQL.17 --exact` (atenção: pode instalar serviço local se não customizado; desabilite o serviço se não quiser servidor local rodando).
-   - Adicionar `C:\Program Files\PostgreSQL\17\bin` (ou pasta extraída do ZIP) ao `PATH` e confirmar `pg_dump --version` (`17.x`).
-2. **Exportação lógica segura (somente quando autorizado pelo proprietário, para pasta fora do Git):**
-   - Utilizar a string de conexão **Session Pooler (IPv4)** ou **Direct Connection** do projeto alvo (`sslmode=require`), salvando em pasta protegida fora do repositório (ex.: `%USERPROFILE%\DevEssent-Backups\` com ACL restrito ao usuário):
-     ```powershell
-     # Dump lógico estrutural + dados do schema public (custom format comprimido)
-     pg_dump "$env:PG_BACKUP_URI" --format=custom --no-owner --no-privileges --schema=public --file "$env:USERPROFILE\DevEssent-Backups\devessent-public-$(Get-Date -Format yyyyMMdd-HHmm).dump"
-     # Dump separado somente-dados de auth (quando necessário preservar UUIDs de auth.users referenciados por profiles.id)
-     pg_dump "$env:PG_BACKUP_URI" --format=custom --data-only --no-owner --no-privileges --schema=auth --table="auth.users" --table="auth.identities" --file "$env:USERPROFILE\DevEssent-Backups\devessent-auth-$(Get-Date -Format yyyyMMdd-HHmm).dump"
-     ```
-3. **Dependências e Limitações de Restauração no Supabase Cloud:**
-   - **Auth (`auth.users` / `auth.identities`):** `public.profiles.id` referencia `auth.users(id)`. Restaurar apenas `public` sem usuários correspondentes em `auth.users` falhará em FKs de `profiles`/`tenant_memberships`. Em projetos QA/limpos, restaurar `auth` (ou provisionar usuários) antes dos dados `public`, ou usar `--disable-triggers` somente em testes isolados de QA.
-   - **Storage (`retail-media`):** `pg_dump` exporta metadados das tabelas `storage.buckets`/`storage.objects`, mas **não** exporta os binários dos arquivos armazenados no S3/Storage; mídias devem ser copiadas separadamente via Storage API quando necessário.
-   - **Restauração proibida sobre Staging oficial:** validar qualquer procedimento de `pg_restore` **exclusivamente** no projeto Cloud QA dedicado (`devessent-platform-migration-qa`), nunca sobrescrevendo o Staging oficial sem plano formal e autorização explícita.
+O servidor PostgreSQL do Supabase Cloud Staging executa **PostgreSQL `17.11.0.019`**. Os binários cliente portáteis oficiais da EnterpriseDB (**PostgreSQL `17.12` Windows x64**) ficam instalados de forma não invasiva em **`D:\DevEssent-Tools\postgresql-17\bin\`** (zero serviço local instalado, zero pgAdmin, zero alteração do PATH global do Windows):
+- `& "D:\DevEssent-Tools\postgresql-17\bin\pg_dump.exe" --version`
+- `& "D:\DevEssent-Tools\postgresql-17\bin\pg_restore.exe" --version`
+- `& "D:\DevEssent-Tools\postgresql-17\bin\psql.exe" --version`
+
+### Procedimento Seguro de Backup Lógico Oficial do Staging (Pré-Gate 2)
+> [!IMPORTANT]
+> **Um dump apenas do schema `public` NÃO é um backup completo.** `public.profiles.id` referencia `auth.users(id)`, políticas de mídia dependem de `storage.buckets`/`storage.objects` (cujos binários não são exportados por `pg_dump`), e as credenciais financeiras em `retail_payment_connections` exigem `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` do cofre offline para descriptografia.
+
+1. **Conectividade & TLS:** utilizar a string de conexão **Session Pooler (IPv4)** quando a estação estiver em rede IPv4 ou **Direct Connection**, sempre com **`?sslmode=require`**.
+2. **Autenticação sem expor senhas:** **nunca** passar senhas visíveis em argumentos CLI nem gravar `.pgpass` ou dumps dentro do repositório. Definir `$env:PGPASSFILE` temporário em memória/pasta privada com ACL restrito ou `$env:PGPASSWORD` apenas na sessão PowerShell privada fora de logs, limpando-o em seguida (`Remove-Item Env:PGPASSWORD`).
+3. **Exportação lógica coordenada (fora do Git, ex.: `%USERPROFILE%\DevEssent-Backups\` com ACL restrito):**
+   ```powershell
+   $pgBin = "D:\DevEssent-Tools\postgresql-17\bin"
+   $backupDir = Join-Path $env:USERPROFILE "DevEssent-Backups\staging-pre0016-$(Get-Date -Format yyyyMMdd-HHmm)"
+   New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+
+   # 1. Schema + dados do domínio public (inclui migrations/estruturas/dados comerciais)
+   & "$pgBin\pg_dump.exe" --host=$env:PGHOST --port=$env:PGPORT --username=$env:PGUSER --dbname=postgres --format=custom --no-owner --no-privileges --schema=public --file "$backupDir\public-full.dump"
+   # 2. Auth dependente (preserva UUIDs referenciados por public.profiles e tenant_memberships)
+   & "$pgBin\pg_dump.exe" --host=$env:PGHOST --port=$env:PGPORT --username=$env:PGUSER --dbname=postgres --format=custom --data-only --no-owner --no-privileges --schema=auth --table="auth.users" --table="auth.identities" --file "$backupDir\auth-users-identities.dump"
+   # 3. Metadados Storage & histórico de migrations
+   & "$pgBin\pg_dump.exe" --host=$env:PGHOST --port=$env:PGPORT --username=$env:PGUSER --dbname=postgres --format=custom --data-only --no-owner --no-privileges --schema=storage --table="storage.buckets" --table="storage.objects" --file "$backupDir\storage-meta.dump"
+   & "$pgBin\pg_dump.exe" --host=$env:PGHOST --port=$env:PGPORT --username=$env:PGUSER --dbname=postgres --format=custom --schema=supabase_migrations --file "$backupDir\supabase-migrations.dump"
+   ```
+4. **Matriz de Recuperabilidade — O que É vs O que NÃO É coberto pelo `pg_dump`:**
+   - **Recuperável via `pg_dump`:** schema completo `public`, tabelas, índices, FKs compostas, triggers, RLS/`FORCE RLS`, políticas, RPCs `SECURITY DEFINER`, dados comerciais, registros financeiros cifrados (dependendo da chave em cofre offline), `auth.users`/`auth.identities` (UUIDs/hashes de login quando exportados junto) e metadados `storage.buckets`/`storage.objects`.
+   - **Exige cópia separada / configuração manual externa (NÃO coberto pelo `pg_dump`):** binários reais dos buckets `retail-media` e `billing-receipts` no Supabase Storage API; roles/configs gerenciadas do painel Supabase Cloud (Auth Redirect URLs, SMTP, CORS); segredos Cloudflare Workers (`PAYMENT_CREDENTIALS_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_BRIDGE_SECRET`); e URLs de webhook externas no Mercado Pago.
+   - **Proibição:** nunca restaurar sobre o Staging oficial diretamente sem plano aprovado e nunca enviar dumps ao GitHub.
 
 ### Ordem Oficial de Rollout em Gates (Payment Hub Phase 02.2 / 02.2.1)
-1. **Gate 0 (Pré-requisito de Homologação Real):** provisionar o projeto permanente Cloud QA (`devessent-platform-migration-qa`, R$ 0,00 — após liberar 1 slot gratuito ou via conta/org dedicada de QA), aplicar `000001`–`000015` -> `000016` -> testar `e734b5d` + `payment-hub-core-cloud-qa.test.ts` (Stage 1) -> `000017` -> `payment-hub-core-cloud-qa.test.ts` (Stage 2) + teste de backup/restore lógico.
+1. **Gate 0 (Pré-requisito de Homologação Real — Ephemeral CI QA):** workflow [`.github/workflows/payment-hub-migration-qa.yml`](../../.github/workflows/payment-hub-migration-qa.yml) executando com sucesso Stage 0 (`000001`–`000015`) -> Stage 1 (`000016`) -> `e734b5d` HTTP+Serviços -> App Nova `v1`/`MULTICONNECTION=false` -> Stage 2 (`000017`) -> Drill real de backup/restauração `pg_dump`/`pg_restore`. *(Alternativa futura: projeto Cloud QA dedicado caso haja slot gratuito disponível.)*
 2. **Gate 1 (Preparação Staging):** confirmar Git, executar backup lógico recuperável (`pg_dump` 17.x fora do Git), confirmar `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Worker e registrar Version ID anterior (`0b118f44-ce50-40d2-b8b2-28d1219b0dcb`).
 3. **Gate 2 (Stage 1 Expand `000016` somente):** aplicar **apenas** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado (nunca `supabase db push` cego com `000017` junto!) e comprovar saúde do Worker publicado `e734b5d`.
 4. **Gate 3 (Worker Phase 02.2 Staging):** publicar Worker com `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback seguro para `e734b5d`.
