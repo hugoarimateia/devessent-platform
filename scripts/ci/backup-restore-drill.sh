@@ -75,10 +75,11 @@ DRILL_PHASE="capture-source-metrics"
 SRC_METRICS="$(PGDATABASE="$SRC_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
 echo "Origem ($SRC_DB) metricas capturadas."
 
-# 1. Dumps logicos (schemas dependentes auth/storage/extensions + dados auth/storage + public completo)
+# 1. Dumps logicos (schemas dependentes auth/storage/extensions + dados em ordem topologica + public completo)
 DRILL_PHASE="pg-dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --schema-only --schema=auth --schema=storage --schema=extensions -f "$DUMP_DIR/support-schemas.dump"
-PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.users" --table="auth.identities" -f "$DUMP_DIR/auth-data.dump"
+PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.users" -f "$DUMP_DIR/auth-users.dump"
+PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.identities" -f "$DUMP_DIR/auth-identities.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=storage --table="storage.buckets" -f "$DUMP_DIR/storage-buckets.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --schema=public -f "$DUMP_DIR/public-full.dump"
 
@@ -105,14 +106,17 @@ if [ "$AUTH_USERS_OK" != "t" ]; then
   exit 1
 fi
 
+# Restaura auth.users antes de auth.identities sem --disable-triggers (postgres Supabase nao e superuser para SYSTEM triggers)
 DRILL_PHASE="restore-auth-data"
-if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/auth-data.dump" 2>"$DUMP_DIR/auth-restore.stderr"; then
-  AUTH_ERR="$(tail -n 8 "$DUMP_DIR/auth-restore.stderr" | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g' || true)"
-  echo "::error title=AuthDataRestoreFailed::${AUTH_ERR:-Falha em pg_restore auth-data.dump}"
-  cat "$DUMP_DIR/auth-restore.stderr" || true
-  exit 1
-fi
-PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/storage-buckets.dump" 2>/dev/null || true
+for AUTH_PART in auth-users.dump auth-identities.dump; do
+  if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --no-owner --no-privileges "$DUMP_DIR/$AUTH_PART" 2>"$DUMP_DIR/auth-restore.stderr"; then
+    AUTH_ERR="$(tail -n 8 "$DUMP_DIR/auth-restore.stderr" | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g' || true)"
+    echo "::error title=AuthDataRestoreFailed::[${AUTH_PART}] ${AUTH_ERR:-Falha em pg_restore auth}"
+    cat "$DUMP_DIR/auth-restore.stderr" || true
+    exit 1
+  fi
+done
+PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --no-owner --no-privileges "$DUMP_DIR/storage-buckets.dump" 2>/dev/null || true
 
 # 4. Restaura schema + dados + triggers + RLS + constraints + RPCs do schema public
 DRILL_PHASE="restore-public-schema"
