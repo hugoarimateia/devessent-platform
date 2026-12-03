@@ -592,6 +592,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
+#variable_conflict use_column
 DECLARE
   v_store_id UUID;
   v_effective_actor_id UUID;

@@ -53,6 +53,7 @@ describe("Phase 02.2 — Payment Hub Core Controlled Integration & Migration Con
     expect(m16).toMatch(/SET search_path = pg_catalog, public/i);
     expect(m16).toMatch(/REVOKE ALL ON TABLE public\.retail_payment_routing_configs FROM PUBLIC, anon/i);
     expect(m16).toMatch(/REVOKE ALL ON FUNCTION public\.deactivate_retail_payment_connection_tx/i);
+    expect(m16).toMatch(/#variable_conflict use_column/);
   });
 
   it("2. Executa cenarios multiempresa, RBAC (owner/manager/staff), zero exposicao de segredos e desativacao em ambiente controlado", async () => {
