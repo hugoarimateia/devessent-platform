@@ -174,7 +174,6 @@ jobs:
           WT_DIR="/tmp/wt-e734b5d"
           git worktree remove --force "$WT_DIR" >/dev/null 2>&1 || true
           git worktree add --detach "$WT_DIR" e734b5d40d84cab9e178824b3e822cf3aed06255
-          ln -s "$GITHUB_WORKSPACE/node_modules" "$WT_DIR/node_modules"
 
           SERVER_PID=""
           cleanup_legacy() {
@@ -182,17 +181,23 @@ jobs:
               kill "$SERVER_PID" || true
               wait "$SERVER_PID" 2>/dev/null || true
             fi
-            rm -rf "$WT_DIR"
+            rm -rf "$WT_DIR" /tmp/e734b5d-build.log
             git worktree prune || true
           }
           trap cleanup_legacy EXIT
 
           cd "$WT_DIR"
+          pnpm install --frozen-lockfile --offline
           export NEXT_PUBLIC_APP_URL="http://127.0.0.1:3010"
           export LEGACY_APP_BASE_URL="http://127.0.0.1:3010"
           export LEGACY_E734B5D_EXPECTED_CWD="$WT_DIR"
 
-          pnpm exec next build
+          if ! pnpm exec next build > /tmp/e734b5d-build.log 2>&1; then
+            tail -n 45 /tmp/e734b5d-build.log
+            tail -n 45 /tmp/e734b5d-build.log | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g' > "$CI_EVIDENCE_DIR/legacy-build-error.txt"
+            exit 1
+          fi
+          cat /tmp/e734b5d-build.log
           cp "$GITHUB_WORKSPACE/scripts/ci/verify-legacy-e734b5d.ts" "$WT_DIR/_ci_verify_legacy.ts"
           nohup pnpm exec next start -H 127.0.0.1 -p 3010 > /tmp/e734b5d-server.log 2>&1 &
           SERVER_PID=$!
