@@ -100,17 +100,38 @@ O projeto Staging `auebnppzxcvtaaqqlbts` roda atualmente em **Plano Free** (`doc
 |---|---|---|---|
 | **Código-fonte** | Git local + repositório GitHub (`hugoarimateia/devessent-platform`) + tags anotadas | Histórico completo de commits e tags | Auditoria de segredos obrigatória antes de qualquer push. |
 | **Estrutura SQL (Schema, RLS, RPCs, Índices)** | Versionada em `supabase/migrations/20260301000001` até `000017` | Recriável integralmente em qualquer projeto PostgreSQL 17 limpo no Supabase Cloud (`devessent-platform-migration-qa`) | Nunca editar migrations já aplicadas; sempre gerar nova migration em mudanças futuras. |
-| **Dados do Banco (Staging)** | Massa demonstrativa reproduzível via `pnpm staging:seed`; dump lógico (`pg_dump` nativo no Windows, pois `supabase db dump` da CLI v3 exige Docker) somente sob demanda autorizada em armazenamento cifrado externo ao Git | Staging sem garantia de backups físicos/PITR no plano Free | **Proibido** commitar `.dump` ou `.sql.bak` no Git ou armazenar em diretórios públicos. Para Produção (Fase 6), contratar plano Pro com backups diários e PITR. |
+| **Dados do Banco (Staging)** | **Obrigatório antes de qualquer DDL em Staging:** dump lógico recuperável via `pg_dump` 17.x nativo no Windows (sem Docker, pois `supabase db dump` da CLI v3 exige Docker) salvo fora do Git em armazenamento protegido. *(Atenção: `pnpm staging:seed` apenas recria massa demonstrativa e **não** substitui backup dos registros existentes.)* | Staging sem garantia de backups físicos/PITR no plano Free (`pitr_enabled: false`, `backups: []`) | **Proibido** commitar `.dump` ou `.sql.bak` no Git ou armazenar em diretórios públicos. Para Produção (Fase 6), contratar plano Pro com backups diários e PITR. |
 | **Objetos de Storage (`retail-media`)** | Bucket `retail-media` no Supabase Staging | Replicação/exportação programada a definir antes da Fase 7 (Piloto) | Exportação de mídia de clientes reais exige armazenamento restrito e políticas de retenção LGPD. |
 | **Configurações Externas (Cloudflare, MP)** | Documentadas por nomes de bindings em `scripts/cf-staging.ts` e `docs/` | Reconfiguráveis via `pnpm cf:deploy:staging` | Redirect URLs do Supabase Auth e URLs de webhook MP devem ser documentadas em inventário privado da equipe. |
 | **Inventário de Segredos** | Cofre local ignorado pelo Git (`.env.staging.local`, `local-test/staging/.credentials.staging.local.json`) + Cloudflare Secrets | Cópia de segurança offline cifrada fora do repositório sob guarda do proprietário | Nunca registrar valores de tokens, `SUPABASE_SERVICE_ROLE_KEY`, `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` ou senhas em Markdown/Git. |
 
+### Procedimento Oficial de Ferramentas Nativas PostgreSQL 17 no Windows (Sem Docker)
+O servidor PostgreSQL do Supabase Cloud Staging executa **PostgreSQL `17.11.0.019`**. Como `pg_dump` exige versão major igual ou superior à do servidor (`>= 17`, preferencialmente `17.x`) e `supabase db dump` da CLI `v3.1.0` requer Docker, o procedimento oficial no Windows sem Docker é:
+1. **Instalação não invasiva apenas das ferramentas cliente (`pg_dump`, `pg_restore`, `psql`):**
+   - Pacote oficial verificado no `winget`: `PostgreSQL.PostgreSQL.17` (`17.12-2`, EnterpriseDB Windows x64).
+   - **Opção recomendada (sem instalar serviço PostgreSQL local):** baixar o instalador oficial PostgreSQL 17 (`https://get.enterprisedb.com/postgresql/postgresql-17.12-2-windows-x64.exe`, ou os binários ZIP portáteis PostgreSQL 17 do EDB) e selecionar **exclusivamente `Command Line Tools`** (desmarcando *PostgreSQL Server*, *pgAdmin* e *Stack Builder*).
+   - Alternativa via `winget` (se desejar instalação padrão): `winget install --id PostgreSQL.PostgreSQL.17 --exact` (atenção: pode instalar serviço local se não customizado; desabilite o serviço se não quiser servidor local rodando).
+   - Adicionar `C:\Program Files\PostgreSQL\17\bin` (ou pasta extraída do ZIP) ao `PATH` e confirmar `pg_dump --version` (`17.x`).
+2. **Exportação lógica segura (somente quando autorizado pelo proprietário, para pasta fora do Git):**
+   - Utilizar a string de conexão **Session Pooler (IPv4)** ou **Direct Connection** do projeto alvo (`sslmode=require`), salvando em pasta protegida fora do repositório (ex.: `%USERPROFILE%\DevEssent-Backups\` com ACL restrito ao usuário):
+     ```powershell
+     # Dump lógico estrutural + dados do schema public (custom format comprimido)
+     pg_dump "$env:PG_BACKUP_URI" --format=custom --no-owner --no-privileges --schema=public --file "$env:USERPROFILE\DevEssent-Backups\devessent-public-$(Get-Date -Format yyyyMMdd-HHmm).dump"
+     # Dump separado somente-dados de auth (quando necessário preservar UUIDs de auth.users referenciados por profiles.id)
+     pg_dump "$env:PG_BACKUP_URI" --format=custom --data-only --no-owner --no-privileges --schema=auth --table="auth.users" --table="auth.identities" --file "$env:USERPROFILE\DevEssent-Backups\devessent-auth-$(Get-Date -Format yyyyMMdd-HHmm).dump"
+     ```
+3. **Dependências e Limitações de Restauração no Supabase Cloud:**
+   - **Auth (`auth.users` / `auth.identities`):** `public.profiles.id` referencia `auth.users(id)`. Restaurar apenas `public` sem usuários correspondentes em `auth.users` falhará em FKs de `profiles`/`tenant_memberships`. Em projetos QA/limpos, restaurar `auth` (ou provisionar usuários) antes dos dados `public`, ou usar `--disable-triggers` somente em testes isolados de QA.
+   - **Storage (`retail-media`):** `pg_dump` exporta metadados das tabelas `storage.buckets`/`storage.objects`, mas **não** exporta os binários dos arquivos armazenados no S3/Storage; mídias devem ser copiadas separadamente via Storage API quando necessário.
+   - **Restauração proibida sobre Staging oficial:** validar qualquer procedimento de `pg_restore` **exclusivamente** no projeto Cloud QA dedicado (`devessent-platform-migration-qa`), nunca sobrescrevendo o Staging oficial sem plano formal e autorização explícita.
+
 ### Ordem Oficial de Rollout em Gates (Payment Hub Phase 02.2 / 02.2.1)
-1. **Gate 1 (Preparação):** confirmar Git, snapshot/export lógico autorizado, segredo `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Worker e Version ID anterior (`0b118f44-ce50-40d2-b8b2-28d1219b0dcb`).
-2. **Gate 2 (Stage 1 Expand `000016` somente):** aplicar **apenas** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado (nunca `supabase db push` cego com `000017` junto!) e comprovar saúde do Worker publicado `e734b5d`.
-3. **Gate 3 (Worker Phase 02.2 Staging):** publicar Worker com `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback seguro para `e734b5d`.
-4. **Gate 4 (Homologação Intermediária):** validar Auth, Retail, Billing SaaS, conexões existentes, histórico, PWA e criptografia antes de habilitar escritas irreversíveis (`v2`).
-5. **Gate 5 (Stage 2 Contract `000017` sob demanda):** aplicar `000017` somente após confirmação explícita de webhook escopado sem ambiguidades e nova autorização do proprietário.
+1. **Gate 0 (Pré-requisito de Homologação Real):** provisionar o projeto permanente Cloud QA (`devessent-platform-migration-qa`, R$ 0,00 — após liberar 1 slot gratuito ou via conta/org dedicada de QA), aplicar `000001`–`000015` -> `000016` -> testar `e734b5d` + `payment-hub-core-cloud-qa.test.ts` (Stage 1) -> `000017` -> `payment-hub-core-cloud-qa.test.ts` (Stage 2) + teste de backup/restore lógico.
+2. **Gate 1 (Preparação Staging):** confirmar Git, executar backup lógico recuperável (`pg_dump` 17.x fora do Git), confirmar `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Worker e registrar Version ID anterior (`0b118f44-ce50-40d2-b8b2-28d1219b0dcb`).
+3. **Gate 2 (Stage 1 Expand `000016` somente):** aplicar **apenas** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado (nunca `supabase db push` cego com `000017` junto!) e comprovar saúde do Worker publicado `e734b5d`.
+4. **Gate 3 (Worker Phase 02.2 Staging):** publicar Worker com `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback seguro para `e734b5d`.
+5. **Gate 4 (Homologação Intermediária):** validar Auth, Retail, Billing SaaS, conexões existentes, histórico, PWA e criptografia antes de habilitar escritas irreversíveis (`v2`).
+6. **Gate 5 (Stage 2 Contract `000017` sob demanda):** aplicar `000017` somente após confirmação explícita de webhook escopado sem ambiguidades e nova autorização do proprietário. *(Nota de recuperação pós-`000017`: após existirem múltiplas conexões ou conexões arquivadas por estabelecimento, não se deve excluir pagamentos ou conexões históricas para recriar `UNIQUE(tenant_id)`/`UNIQUE(store_id)`; eventual contenção usa `PAYMENT_HUB_MULTICONNECTION_ENABLED=false` em modo forward-only ou restauração em projeto limpo a partir do backup pré-Gate 2.)*
 
 ---
 

@@ -65,6 +65,64 @@ export function assertDisposableMigrationQaProjectRef(rawRef: string): string {
   return normalized;
 }
 
+const WEAK_QA_KEY_PATTERNS = [
+  /changeme/i,
+  /placeholder/i,
+  /replace[-_]?me/i,
+  /your[-_]?secret/i,
+  /example/i,
+  /dummy/i,
+  /12345678/,
+  /abcdef12/i,
+];
+
+function computeShannonEntropy(value: string): number {
+  if (!value.length) return 0;
+  const counts = new Map<string, number>();
+  for (const ch of value) {
+    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  }
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const p = count / value.length;
+    entropy -= p * Math.log2(p);
+  }
+  return entropy;
+}
+
+function assertStrongQaEncryptionKey(key: string, serviceRoleKey: string): void {
+  if (key.length < 32 || key === serviceRoleKey) {
+    throw new Error(
+      "BLOQUEIO FAIL-CLOSED QA: PAYMENT_CREDENTIALS_ENCRYPTION_KEY exclusiva (>= 32 chars) obrigatória em .env.migration-qa.local."
+    );
+  }
+  if (WEAK_QA_KEY_PATTERNS.some((p) => p.test(key))) {
+    throw new Error(
+      "BLOQUEIO FAIL-CLOSED QA: PAYMENT_CREDENTIALS_ENCRYPTION_KEY contém padrão fraco/placeholder proibido."
+    );
+  }
+  const uniqueChars = new Set(key).size;
+  const entropy = computeShannonEntropy(key);
+  if (uniqueChars < 10 || entropy < 2.5) {
+    throw new Error(
+      "BLOQUEIO FAIL-CLOSED QA: PAYMENT_CREDENTIALS_ENCRYPTION_KEY com entropia insuficiente."
+    );
+  }
+}
+
+export function assertQaWriteTargetRef(
+  targetRef: string,
+  validatedEnv: ValidatedMigrationQaEnv
+): string {
+  const checked = assertDisposableMigrationQaProjectRef(targetRef);
+  if (checked !== validatedEnv.projectRef) {
+    throw new Error(
+      `BLOQUEIO DE ESCRITA QA (Fail-Closed): Project-ref efetivo '${checked}' diverge do ambiente QA validado '${validatedEnv.projectRef}'.`
+    );
+  }
+  return checked;
+}
+
 export function loadAndValidateMigrationQaEnv(options?: {
   envFile?: string;
   projectRoot?: string;
@@ -74,6 +132,13 @@ export function loadAndValidateMigrationQaEnv(options?: {
     projectRoot,
     options?.envFile || ".env.migration-qa.local"
   );
+
+  const fileName = path.basename(envFilePath).toLowerCase();
+  if (fileName.includes("staging") || fileName.includes("production")) {
+    throw new Error(
+      `BLOQUEIO CRÍTICO (Fail-Closed): Arquivo '${fileName}' não é permitido como configuração do ambiente QA isolado.`
+    );
+  }
 
   const vars = parseEnvFileStrict(envFilePath);
 
@@ -124,10 +189,44 @@ export function loadAndValidateMigrationQaEnv(options?: {
   }
 
   const paymentEncryptionKey = vars.PAYMENT_CREDENTIALS_ENCRYPTION_KEY?.trim() || "";
-  if (paymentEncryptionKey.length < 32 || paymentEncryptionKey === serviceRoleKey) {
-    throw new Error(
-      "BLOQUEIO FAIL-CLOSED QA: PAYMENT_CREDENTIALS_ENCRYPTION_KEY exclusiva (>= 32 chars) obrigatória em .env.migration-qa.local."
-    );
+  assertStrongQaEncryptionKey(paymentEncryptionKey, serviceRoleKey);
+
+  // Defesa em profundidade: impedir reutilizacao de URL ou segredos do Staging oficial quando .env.staging.local existir
+  const stagingEnvPath = path.resolve(projectRoot, ".env.staging.local");
+  if (stagingEnvPath !== envFilePath && fs.existsSync(stagingEnvPath)) {
+    const stagingVars = parseEnvFileStrict(stagingEnvPath);
+    if (
+      stagingVars.NEXT_PUBLIC_SUPABASE_URL &&
+      stagingVars.NEXT_PUBLIC_SUPABASE_URL.trim().toLowerCase() === supabaseUrl.toLowerCase()
+    ) {
+      throw new Error(
+        "BLOQUEIO CRÍTICO (Fail-Closed): Ambiente QA não pode reutilizar NEXT_PUBLIC_SUPABASE_URL do Staging oficial."
+      );
+    }
+    if (
+      stagingVars.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+      stagingVars.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim() === anonKey
+    ) {
+      throw new Error(
+        "BLOQUEIO CRÍTICO (Fail-Closed): Ambiente QA não pode reutilizar NEXT_PUBLIC_SUPABASE_ANON_KEY do Staging oficial."
+      );
+    }
+    if (
+      stagingVars.SUPABASE_SERVICE_ROLE_KEY &&
+      stagingVars.SUPABASE_SERVICE_ROLE_KEY.trim() === serviceRoleKey
+    ) {
+      throw new Error(
+        "BLOQUEIO CRÍTICO (Fail-Closed): Ambiente QA não pode reutilizar SUPABASE_SERVICE_ROLE_KEY do Staging oficial."
+      );
+    }
+    if (
+      stagingVars.PAYMENT_CREDENTIALS_ENCRYPTION_KEY &&
+      stagingVars.PAYMENT_CREDENTIALS_ENCRYPTION_KEY.trim() === paymentEncryptionKey
+    ) {
+      throw new Error(
+        "BLOQUEIO CRÍTICO (Fail-Closed): Ambiente QA não pode reutilizar PAYMENT_CREDENTIALS_ENCRYPTION_KEY do Staging oficial."
+      );
+    }
   }
 
   return {

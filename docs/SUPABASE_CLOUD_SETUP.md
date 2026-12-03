@@ -10,8 +10,11 @@ Este documento define o procedimento oficial para provisionar e operar a **DevEs
 
 | Ambiente | Finalidade | Dados Permitidos | `AUTHORIZED_SANDBOX_PROJECT_ID` |
 |---|---|---|---|
-| **Supabase Cloud Staging** | Validação de migrations, Auth (SMTP real), Storage, RLS e QA antes de release | Dados de QA / homologação controlada | Opcional (somente se autorizado explicitamente) |
+| **Supabase Cloud QA (`devessent-platform-migration-qa`)** | Ambiente técnico permanente de validação de migrations, RLS, RPCs, concorrência e restauração (configurado em `.env.migration-qa.local`, guardado por `scripts/lib/migration-qa-env.ts`) | Exclusivamente fixtures sintéticas descartáveis; proibido copiar credenciais/usuários do Staging | Isolado por `.env.migration-qa.local` (`NEXT_PUBLIC_APP_ENV=test`) |
+| **Supabase Cloud Staging (`auebnppzxcvtaaqqlbts`)** | Validação de migrations homologadas, Auth (SMTP real), Storage, RLS e QA antes de release | Dados de QA / homologação controlada | Opcional (somente se autorizado explicitamente) |
 | **Supabase Cloud Production** | Operação comercial real com empresas e usuários reais | Exclusivamente dados reais de clientes | **NUNCA definir / Proibido executar seeds Sandbox** |
+
+> **Nota sobre cota gratuita Supabase:** o limite de **2 projetos ativos gratuitos** é por conta de usuário administrador somando todas as organizações (`hugoarimateia`: `auebnppzxcvtaaqqlbts` + `guppedddwnuvluhiaaas` = `2/2`). Para criar o projeto QA a custo R$ 0,00 sem plano Pro, é necessário liberar 1 slot ativo ou provisionar o projeto em uma conta/organização Supabase dedicada a QA.
 
 ---
 

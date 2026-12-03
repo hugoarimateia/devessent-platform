@@ -4,6 +4,7 @@ import * as path from "path";
 import { describe, expect, it } from "vitest";
 import {
   assertDisposableMigrationQaProjectRef,
+  assertQaWriteTargetRef,
   loadAndValidateMigrationQaEnv,
 } from "../../../scripts/lib/migration-qa-env";
 import { AUTHORIZED_STAGING_PROJECT_REF } from "../../../scripts/lib/staging-env";
@@ -105,6 +106,79 @@ describe("Phase 02.2.1 — Fail-Closed Guard do Ambiente Isolado de QA de Migrat
           envFile: ".env.migration-qa.local",
         })
       ).toThrow(/NEXT_PUBLIC_APP_ENV/i);
+
+      // Bloqueia reutilizacao da chave de criptografia do Staging oficial
+      const stagingKey =
+        "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0";
+      fs.writeFileSync(
+        path.join(tmpDir, ".env.staging.local"),
+        [
+          "APP_BACKEND_MODE=supabase",
+          "NEXT_PUBLIC_APP_ENV=staging",
+          `NEXT_PUBLIC_SUPABASE_URL=https://${AUTHORIZED_STAGING_PROJECT_REF}.supabase.co`,
+          `NEXT_PUBLIC_SUPABASE_ANON_KEY=${makeJwt(AUTHORIZED_STAGING_PROJECT_REF)}`,
+          `SUPABASE_SERVICE_ROLE_KEY=${makeJwt(AUTHORIZED_STAGING_PROJECT_REF)}`,
+          `PAYMENT_CREDENTIALS_ENCRYPTION_KEY=${stagingKey}`,
+        ].join("\n"),
+        "utf-8"
+      );
+
+      fs.writeFileSync(
+        validEnvPath,
+        [
+          "APP_BACKEND_MODE=supabase",
+          "NEXT_PUBLIC_APP_ENV=test",
+          `DEVESSENT_EXPECTED_MIGRATION_QA_PROJECT_REF=${qaRef}`,
+          `NEXT_PUBLIC_SUPABASE_URL=https://${qaRef}.supabase.co`,
+          `NEXT_PUBLIC_SUPABASE_ANON_KEY=${makeJwt(qaRef)}`,
+          `SUPABASE_SERVICE_ROLE_KEY=${makeJwt(qaRef)}`,
+          `PAYMENT_CREDENTIALS_ENCRYPTION_KEY=${stagingKey}`,
+        ].join("\n"),
+        "utf-8"
+      );
+      expect(() =>
+        loadAndValidateMigrationQaEnv({
+          projectRoot: tmpDir,
+          envFile: ".env.migration-qa.local",
+        })
+      ).toThrow(/PAYMENT_CREDENTIALS_ENCRYPTION_KEY do Staging oficial/i);
+
+      // Bloqueia chave QA fraca / placeholder
+      fs.writeFileSync(
+        validEnvPath,
+        [
+          "APP_BACKEND_MODE=supabase",
+          "NEXT_PUBLIC_APP_ENV=test",
+          `DEVESSENT_EXPECTED_MIGRATION_QA_PROJECT_REF=${qaRef}`,
+          `NEXT_PUBLIC_SUPABASE_URL=https://${qaRef}.supabase.co`,
+          `NEXT_PUBLIC_SUPABASE_ANON_KEY=${makeJwt(qaRef)}`,
+          `SUPABASE_SERVICE_ROLE_KEY=${makeJwt(qaRef)}`,
+          "PAYMENT_CREDENTIALS_ENCRYPTION_KEY=changeme_placeholder_key_for_qa_00000000000000",
+        ].join("\n"),
+        "utf-8"
+      );
+      expect(() =>
+        loadAndValidateMigrationQaEnv({
+          projectRoot: tmpDir,
+          envFile: ".env.migration-qa.local",
+        })
+      ).toThrow(/placeholder|fraco/i);
+
+      // Bloqueia arquivo com nome de staging e valida assertQaWriteTargetRef
+      expect(() =>
+        loadAndValidateMigrationQaEnv({
+          projectRoot: tmpDir,
+          envFile: ".env.staging.local",
+        })
+      ).toThrow(/não é permitido como configuração do ambiente QA/i);
+
+      expect(assertQaWriteTargetRef(qaRef, loaded)).toBe(qaRef);
+      expect(() =>
+        assertQaWriteTargetRef(AUTHORIZED_STAGING_PROJECT_REF, loaded)
+      ).toThrow(/BLOQUEIO CRÍTICO/i);
+      expect(() =>
+        assertQaWriteTargetRef("zz1234567890abcdefgh", loaded)
+      ).toThrow(/diverge do ambiente QA validado/i);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

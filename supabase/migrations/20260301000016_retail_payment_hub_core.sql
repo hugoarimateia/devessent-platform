@@ -75,6 +75,17 @@ BEGIN
       ADD CONSTRAINT chk_retail_payment_connections_status
       CHECK (status IN ('connected', 'disconnected', 'expired', 'error', 'archived'));
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conrelid = 'public.retail_payment_connections'::regclass
+       AND conname = 'chk_retail_payment_connections_archived_consistency'
+  ) THEN
+    ALTER TABLE public.retail_payment_connections
+      ADD CONSTRAINT chk_retail_payment_connections_archived_consistency
+      CHECK ((status = 'archived') = (archived_at IS NOT NULL));
+  END IF;
 END
 $$;
 
@@ -782,6 +793,10 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'CONNECTION_NOT_FOUND: Conexão financeira não localizada.';
+  END IF;
+
+  IF p_mode = 'disconnect' AND (v_conn.status = 'archived' OR v_conn.archived_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'CONNECTION_ALREADY_ARCHIVED: Conexão arquivada é registro histórico e não pode retornar ao estado desconectado.';
   END IF;
 
   -- Remove ponteiros ativos do roteamento sem excluir a linha da conexão

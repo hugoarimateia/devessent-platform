@@ -549,4 +549,239 @@ describe("Phase 02.2 — Vinculo Historico Imutavel, RBAC & Anti-DoS", () => {
       ).toThrow(/x-signature inválido/i);
     }
   });
+
+  it("substituicao de conta e ciclo de vida: connectSellerAccount sem onConflict, protecao de arquivadas em Stage 1/2 e disconnectSellerAccount seguro", async () => {
+    const prevMulti = process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED;
+    try {
+      let existingConnRows: Array<Record<string, unknown>> = [
+        {
+          id: connOldId,
+          tenant_id: tenantA,
+          store_id: storeA,
+          provider: "mercado_pago",
+          environment: "sandbox",
+          status: "connected",
+          seller_account_id: "SELLER-OLD",
+          archived_at: null,
+        },
+      ];
+      let historicalPaymentCount = 2;
+      const archivedCalls: Array<Record<string, unknown>> = [];
+      const insertedRows: Array<Record<string, unknown>> = [];
+      const neqFilters: Array<[string, unknown]> = [];
+      let simulateUniqueConflict = false;
+
+      const fakeAdmin = {
+        from: (table: string) => {
+          const filters: Record<string, unknown> = {};
+          const builder = {
+            select: (_cols?: string, opts?: { count?: string; head?: boolean }) => {
+              if (opts?.head) filters.__headCount = true;
+              return builder;
+            },
+            eq: (col: string, val: unknown) => {
+              filters[col] = val;
+              return builder;
+            },
+            neq: (col: string, val: unknown) => {
+              neqFilters.push([col, val]);
+              return builder;
+            },
+            maybeSingle: async () => {
+              if (table === "retail_stores") {
+                return { data: { id: storeA }, error: null };
+              }
+              return { data: null, error: null };
+            },
+            insert: (row: Record<string, unknown>) => {
+              if (table === "retail_payment_connections") {
+                if (simulateUniqueConflict) {
+                  return {
+                    select: () => ({
+                      single: async () => ({
+                        data: null,
+                        error: { code: "23505", message: "duplicate key value violates unique constraint" },
+                      }),
+                    }),
+                  };
+                }
+                const saved = { id: row.id ?? connNewId, ...row };
+                insertedRows.push(saved);
+                existingConnRows.push(saved);
+                return {
+                  select: () => ({
+                    single: async () => ({ data: { id: saved.id }, error: null }),
+                  }),
+                };
+              }
+              return Promise.resolve({ error: null });
+            },
+            update: (_row: Record<string, unknown>) => {
+              const updBuilder = {
+                eq: () => updBuilder,
+                neq: (col: string, val: unknown) => {
+                  neqFilters.push([col, val]);
+                  return Promise.resolve({ error: null });
+                },
+                select: () => ({
+                  single: async () => ({ data: { id: connOldId }, error: null }),
+                }),
+              };
+              return updBuilder;
+            },
+            then: (resolve: (val: unknown) => void) => {
+              if (table === "retail_payments" && filters.__headCount) {
+                return resolve({ count: historicalPaymentCount, error: null });
+              }
+              if (table === "retail_payment_connections") {
+                return resolve({ data: existingConnRows, error: null });
+              }
+              return resolve({ data: [], error: null });
+            },
+          };
+          return builder;
+        },
+        rpc: async (fn: string, args: Record<string, unknown>) => {
+          if (fn === "deactivate_retail_payment_connection_tx") {
+            archivedCalls.push(args);
+            existingConnRows = existingConnRows.map((c) =>
+              c.id === args.p_connection_id
+                ? { ...c, status: "archived", archived_at: new Date().toISOString() }
+                : c
+            );
+            return { data: { id: args.p_connection_id, status: "archived" }, error: null };
+          }
+          return { data: null, error: null };
+        },
+      };
+
+      vi.spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue(
+        fakeAdmin as unknown as ReturnType<typeof supabaseAdminModule.createAdminClient>
+      );
+
+      const fakeUserSupabase = {
+        from: () => ({ insert: async () => ({ error: null }) }),
+      };
+
+      // 1. Stage 1 bloqueia troca de titularidade via connectSellerAccount quando ha historico
+      process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED = "false";
+      await expect(
+        RetailPaymentService.connectSellerAccount({
+          supabase: fakeUserSupabase as never,
+          actorUserId: "90000000-0000-4000-8000-000000000099",
+          actorRole: "platform_admin",
+          rawInput: {
+            tenantId: tenantA,
+            provider: "mercado_pago",
+            environment: "sandbox",
+            sellerAccountId: "SELLER-NEW",
+            sellerAccountLabel: "Nova Conta MP",
+            accessToken: "TEST-DEVESSENT-SANDBOX-TOKEN-NEW-001",
+            webhookSecret: "wh_secret_new_seller_0123456789",
+          },
+        })
+      ).rejects.toThrow(/STAGE1_CONNECTION_REPLACEMENT_BLOCKED/i);
+
+      // 2. Stage 2 arquiva conexao anterior e insere nova linha sem usar onConflict("tenant_id")
+      process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED = "true";
+      const replaced = await RetailPaymentService.connectSellerAccount({
+        supabase: fakeUserSupabase as never,
+        actorUserId: "90000000-0000-4000-8000-000000000099",
+        actorRole: "platform_admin",
+        rawInput: {
+          tenantId: tenantA,
+          provider: "mercado_pago",
+          environment: "sandbox",
+          sellerAccountId: "SELLER-NEW",
+          sellerAccountLabel: "Nova Conta MP",
+          accessToken: "TEST-DEVESSENT-SANDBOX-TOKEN-NEW-001",
+          webhookSecret: "wh_secret_new_seller_0123456789",
+        },
+      });
+      expect(archivedCalls.length).toBe(1);
+      expect(archivedCalls[0].p_connection_id).toBe(connOldId);
+      expect(archivedCalls[0].p_mode).toBe("archive");
+      expect(insertedRows.length).toBe(1);
+      expect(replaced.sellerAccountId).toBe("SELLER-NEW");
+
+      // 3. Stage 1 bloqueia nova conexao via connectStorePaymentConnection se ja existe conexao arquivada
+      process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED = "false";
+      existingConnRows = [
+        {
+          id: connOldId,
+          tenant_id: tenantA,
+          store_id: storeA,
+          provider: "mercado_pago",
+          environment: "sandbox",
+          status: "archived",
+          seller_account_id: "SELLER-OLD",
+          archived_at: new Date().toISOString(),
+        },
+      ];
+      await expect(
+        RetailPaymentService.connectStorePaymentConnection({
+          supabase: fakeUserSupabase as never,
+          context: {
+            userId: "90000000-0000-4000-8000-000000000001",
+            tenantId: tenantA,
+            tenantName: "Empresa A",
+            slug: "empresa-a",
+            status: "active",
+            role: "owner",
+          },
+          rawInput: {
+            provider: "mercado_pago",
+            environment: "sandbox",
+            connectionMode: "manual",
+            sellerAccountId: "SELLER-NEW-2",
+            sellerAccountLabel: "Conta 2",
+            accessToken: "TEST-DEVESSENT-SANDBOX-TOKEN-NEW-002",
+            webhookSecret: "wh_secret_new_seller_0123456789",
+          },
+        })
+      ).rejects.toThrow(/STAGE1_ARCHIVED_CONNECTION_REQUIRES_STAGE2/i);
+
+      // 4. Conflito concorrente (PostgreSQL 23505) retorna ConflictError explicito
+      process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED = "true";
+      simulateUniqueConflict = true;
+      historicalPaymentCount = 0;
+      await expect(
+        RetailPaymentService.connectStorePaymentConnection({
+          supabase: fakeUserSupabase as never,
+          context: {
+            userId: "90000000-0000-4000-8000-000000000001",
+            tenantId: tenantA,
+            tenantName: "Empresa A",
+            slug: "empresa-a",
+            status: "active",
+            role: "owner",
+          },
+          rawInput: {
+            provider: "mercado_pago",
+            environment: "sandbox",
+            connectionMode: "manual",
+            sellerAccountId: "SELLER-RACE",
+            sellerAccountLabel: "Conta Race",
+            accessToken: "TEST-DEVESSENT-SANDBOX-TOKEN-RACE-001",
+            webhookSecret: "wh_secret_race_0123456789",
+          },
+        })
+      ).rejects.toThrow(/CONCURRENT_CONNECTION_SLOT_CONFLICT/i);
+
+      // 5. disconnectSellerAccount preserva conexoes arquivadas usando .neq("status", "archived")
+      await RetailPaymentService.disconnectSellerAccount({
+        supabase: fakeUserSupabase as never,
+        actorUserId: "90000000-0000-4000-8000-000000000099",
+        actorRole: "platform_admin",
+        tenantId: tenantA,
+      });
+      expect(neqFilters).toContainEqual(["status", "archived"]);
+    } finally {
+      if (prevMulti === undefined) {
+        delete process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED;
+      } else {
+        process.env.PAYMENT_HUB_MULTICONNECTION_ENABLED = prevMulti;
+      }
+    }
+  });
 });

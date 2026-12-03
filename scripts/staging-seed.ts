@@ -854,6 +854,8 @@ async function main() {
       .from("retail_payment_connections")
       .select("id")
       .eq("tenant_id", tenant.id)
+      .neq("status", "archived")
+      .limit(1)
       .maybeSingle();
 
     if (!existingConn) {

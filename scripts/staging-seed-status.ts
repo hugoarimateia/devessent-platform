@@ -50,7 +50,7 @@ async function main() {
         admin.from("retail_product_images").select("id, storage_path").eq("tenant_id", t.id),
         admin.from("tenant_memberships").select("role").eq("tenant_id", t.id),
         admin.from("retail_orders").select("order_number, status, payment_status, stock_deducted").eq("tenant_id", t.id).order("order_number"),
-        admin.from("retail_payment_connections").select("provider, environment, status, seller_account_id").eq("tenant_id", t.id).maybeSingle(),
+        admin.from("retail_payment_connections").select("provider, environment, status, seller_account_id").eq("tenant_id", t.id).neq("status", "archived").limit(1).maybeSingle(),
         admin.from("retail_payments").select("status, environment").eq("tenant_id", t.id),
       ]);
 

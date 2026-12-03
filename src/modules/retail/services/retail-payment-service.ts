@@ -386,6 +386,11 @@ function translatePaymentRpcError(message: string): never {
   if (message.includes("CONNECTION_NOT_FOUND")) {
     throw new NotFoundError("Conexão financeira não localizada para este estabelecimento.");
   }
+  if (message.includes("CONNECTION_ALREADY_ARCHIVED")) {
+    throw new ConflictError(
+      "Conexão arquivada é registro histórico imutável e não pode retornar ao estado desconectado."
+    );
+  }
   if (message.includes("IMMUTABLE_CONNECTION_IDENTITY")) {
     throw new ConflictError(
       "Não é permitido alterar a conta recebedora de uma conexão com pagamentos históricos. Arquive a conexão anterior e conecte a nova conta separadamente."
@@ -550,34 +555,127 @@ export class RetailPaymentService {
     }
 
     const nowIso = new Date().toISOString();
-    const { data: upsertedRow, error: upsertErr } = await admin
+    const { data: existingRows, error: existingErr } = await admin
       .from("retail_payment_connections")
-      .upsert(
-        {
-          tenant_id: parsed.tenantId,
-          store_id: storeRow.id,
-          provider: parsed.provider,
-          environment: "sandbox",
-          status: "connected",
-          seller_account_id: parsed.sellerAccountId,
-          seller_account_label: parsed.sellerAccountLabel,
-          public_key: parsed.publicKey ?? null,
-          access_token_encrypted: encryptedAccessToken,
-          refresh_token_encrypted: encryptedRefreshToken,
-          webhook_secret_encrypted: encryptedWebhookSecret,
-          connected_by_user_id: params.actorUserId,
-          connected_at: nowIso,
-          disconnected_at: null,
-          last_verified_at: nowIso,
-        },
-        { onConflict: "tenant_id" }
-      )
-      .select("id")
-      .single();
+      .select("id, provider, environment, status, seller_account_id")
+      .eq("tenant_id", parsed.tenantId)
+      .eq("store_id", storeRow.id);
 
-    if (upsertErr) {
-      throw new ValidationError(`Falha ao salvar conexão de pagamento: ${upsertErr.message}`);
+    if (existingErr) {
+      throw new ValidationError(
+        `Falha ao consultar conexões existentes do estabelecimento: ${existingErr.message}`
+      );
     }
+
+    const allExisting = existingRows ?? [];
+    const nonArchived = allExisting.filter((c) => c.status !== "archived");
+    const matchingSlot = nonArchived.find(
+      (c) => c.provider === parsed.provider && c.environment === "sandbox"
+    );
+
+    if (
+      !isPaymentHubMultiConnectionEnabled() &&
+      allExisting.some(
+        (c) =>
+          c.status === "archived" ||
+          c.provider !== parsed.provider ||
+          c.environment !== "sandbox"
+      )
+    ) {
+      throw new ConflictError(
+        "STAGE1_SINGLE_CONNECTION_ONLY: Múltiplas conexões ou substituição sobre conexão arquivada exigem a etapa multi-conexão (Stage 2 / migration 000017) ativa."
+      );
+    }
+
+    let archivePriorConnectionId: string | null = null;
+    if (
+      matchingSlot &&
+      matchingSlot.seller_account_id &&
+      matchingSlot.seller_account_id !== parsed.sellerAccountId
+    ) {
+      const { count: historicalCount, error: histErr } = await admin
+        .from("retail_payments")
+        .select("id", { count: "exact", head: true })
+        .eq("tenant_id", parsed.tenantId)
+        .eq("connection_id", matchingSlot.id);
+
+      if (histErr) {
+        throw new ValidationError(
+          `Falha ao verificar histórico financeiro da conexão anterior: ${histErr.message}`
+        );
+      }
+
+      if ((historicalCount ?? 0) > 0) {
+        if (!isPaymentHubMultiConnectionEnabled()) {
+          throw new ConflictError(
+            "STAGE1_CONNECTION_REPLACEMENT_BLOCKED: A substituição de conta recebedora com pagamentos históricos exige a etapa multi-conexão (Stage 2) ativa para preservar a identidade financeira original."
+          );
+        }
+        archivePriorConnectionId = matchingSlot.id;
+      }
+    }
+
+    if (archivePriorConnectionId) {
+      const { error: archiveErr } = await admin.rpc(
+        "deactivate_retail_payment_connection_tx",
+        {
+          p_tenant_id: parsed.tenantId,
+          p_connection_id: archivePriorConnectionId,
+          p_mode: "archive",
+          p_actor_user_id: params.actorUserId,
+        }
+      );
+      if (archiveErr) {
+        translatePaymentRpcError(archiveErr.message);
+      }
+    }
+
+    const willInsertNewRow = !matchingSlot || Boolean(archivePriorConnectionId);
+    const writePayload = {
+      tenant_id: parsed.tenantId,
+      store_id: storeRow.id,
+      provider: parsed.provider,
+      environment: "sandbox",
+      status: "connected",
+      seller_account_id: parsed.sellerAccountId,
+      seller_account_label: parsed.sellerAccountLabel,
+      public_key: parsed.publicKey ?? null,
+      access_token_encrypted: encryptedAccessToken,
+      refresh_token_encrypted: encryptedRefreshToken,
+      webhook_secret_encrypted: encryptedWebhookSecret,
+      connected_by_user_id: params.actorUserId,
+      connected_at: nowIso,
+      disconnected_at: null,
+      last_verified_at: nowIso,
+    };
+
+    const { data: savedRow, error: saveErr } = willInsertNewRow
+      ? await admin
+        .from("retail_payment_connections")
+        .insert(writePayload)
+        .select("id")
+        .single()
+      : await admin
+        .from("retail_payment_connections")
+        .update(writePayload)
+        .eq("id", matchingSlot!.id)
+        .eq("tenant_id", parsed.tenantId)
+        .select("id")
+        .single();
+
+    if (saveErr) {
+      if (saveErr.code === "23505") {
+        throw new ConflictError(
+          "CONCURRENT_CONNECTION_SLOT_CONFLICT: Já existe uma conexão ativa para este estabelecimento/provedor."
+        );
+      }
+      if (saveErr.message?.includes("IMMUTABLE_CONNECTION_IDENTITY")) {
+        translatePaymentRpcError(saveErr.message);
+      }
+      throw new ValidationError(`Falha ao salvar conexão de pagamento: ${saveErr.message}`);
+    }
+
+    const upsertedRow = savedRow;
 
     await AuditService.recordEvent({
       supabase: params.supabase,
@@ -655,7 +753,8 @@ export class RetailPaymentService {
         webhook_secret_encrypted: null,
         disconnected_at: new Date().toISOString(),
       })
-      .eq("tenant_id", params.tenantId);
+      .eq("tenant_id", params.tenantId)
+      .neq("status", "archived");
 
     if (error) {
       throw new ValidationError(`Falha ao desconectar conta de pagamento: ${error.message}`);
@@ -801,14 +900,24 @@ export class RetailPaymentService {
       .eq("tenant_id", params.context.tenantId)
       .eq("store_id", storeRow.id);
 
-    const nonArchivedCandidates = (existingCandidates ?? []).filter(
-      (c) => !c.archived_at
+    const allCandidates = existingCandidates ?? [];
+    const nonArchivedCandidates = allCandidates.filter(
+      (c) => !c.archived_at && c.status !== "archived"
     );
     const matchingSlot = nonArchivedCandidates.find(
       (c) =>
         c.provider === parsed.provider &&
         c.environment === parsed.environment
     );
+
+    if (
+      !isPaymentHubMultiConnectionEnabled() &&
+      allCandidates.some((c) => Boolean(c.archived_at) || c.status === "archived")
+    ) {
+      throw new ConflictError(
+        "STAGE1_ARCHIVED_CONNECTION_REQUIRES_STAGE2: A loja possui uma conexão arquivada preservando histórico financeiro. Ative a Stage 2 (migration 000017) para vincular uma nova conta mantendo o histórico."
+      );
+    }
 
     if (
       !isPaymentHubMultiConnectionEnabled() &&
@@ -933,6 +1042,14 @@ export class RetailPaymentService {
         .single();
 
     if (writeRes.error) {
+      if (writeRes.error.code === "23505") {
+        throw new ConflictError(
+          "CONCURRENT_CONNECTION_SLOT_CONFLICT: Já existe uma conexão ativa concorrente para este provedor/loja."
+        );
+      }
+      if (writeRes.error.message?.includes("IMMUTABLE_CONNECTION_IDENTITY")) {
+        translatePaymentRpcError(writeRes.error.message);
+      }
       throw new ValidationError(
         `Falha ao registrar conexão financeira: ${writeRes.error.message}`
       );
