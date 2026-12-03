@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 # Drill real de backup logico (pg_dump) e restauracao independente (pg_restore + psql)
 # Exclusivo do runner efemero de CI (fail-closed contra qualquer host nao-loopback).
+
+DRILL_PHASE="init"
+on_drill_error() {
+  local exit_code=$?
+  local line_no=$1
+  echo "::error title=BackupRestoreDrillFailed::phase=${DRILL_PHASE} line=${line_no} exit=${exit_code}"
+}
+trap 'on_drill_error $LINENO' ERR
 
 DB_URL="${EPHEMERAL_QA_DB_URL:-}"
 if [ -z "$DB_URL" ]; then
@@ -11,6 +19,7 @@ if [ -z "$DB_URL" ]; then
 fi
 
 # Valida host estritamente loopback via Node URL parser (fail-closed)
+DRILL_PHASE="validate-loopback"
 eval "$(node -e '
 const u = new URL(process.env.EPHEMERAL_QA_DB_URL);
 const host = u.hostname.toLowerCase();
@@ -62,20 +71,24 @@ SELECT json_build_object(
 );
 "
 
+DRILL_PHASE="capture-source-metrics"
 SRC_METRICS="$(PGDATABASE="$SRC_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
 echo "Origem ($SRC_DB) metricas capturadas."
 
 # 1. Dumps logicos (schemas dependentes auth/storage/extensions + dados auth/storage + public completo)
+DRILL_PHASE="pg-dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --schema-only --schema=auth --schema=storage --schema=extensions -f "$DUMP_DIR/support-schemas.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.users" --table="auth.identities" -f "$DUMP_DIR/auth-data.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=storage --table="storage.buckets" -f "$DUMP_DIR/storage-buckets.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --schema=public -f "$DUMP_DIR/public-full.dump"
 
 # 2. Cria banco destino independente limpo
+DRILL_PHASE="create-restore-db"
 PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS ${RESTORE_DB};"
 PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${RESTORE_DB};"
 
 # 3. Prepara schemas auxiliares e extensoes (pgcrypto) antes da restauracao
+DRILL_PHASE="prepare-extensions-and-support-schemas"
 PGDATABASE="$RESTORE_DB" psql -X -v ON_ERROR_STOP=1 -c "
   CREATE SCHEMA IF NOT EXISTS extensions;
   CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
@@ -86,25 +99,35 @@ PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privi
 # Garante que schemas/tabelas essenciais auth e public funcionem mesmo se algum objeto interno de storage exigir privilegio de extensao Supabase
 AUTH_USERS_OK="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -c "SELECT to_regclass('auth.users') IS NOT NULL;")"
 if [ "$AUTH_USERS_OK" != "t" ]; then
-  echo "::error::Falha ao restaurar estrutura de auth.users em ${RESTORE_DB}"
+  SUP_ERR="$(tail -n 5 "$DUMP_DIR/support-restore.stderr" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' || true)"
+  echo "::error title=SupportAuthSchemaFailed::Falha ao restaurar auth.users em ${RESTORE_DB}: ${SUP_ERR}"
   cat "$DUMP_DIR/support-restore.stderr" || true
   exit 1
 fi
 
-PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/auth-data.dump"
+DRILL_PHASE="restore-auth-data"
+if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/auth-data.dump" 2>"$DUMP_DIR/auth-restore.stderr"; then
+  AUTH_ERR="$(tail -n 8 "$DUMP_DIR/auth-restore.stderr" | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g' || true)"
+  echo "::error title=AuthDataRestoreFailed::${AUTH_ERR:-Falha em pg_restore auth-data.dump}"
+  cat "$DUMP_DIR/auth-restore.stderr" || true
+  exit 1
+fi
 PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable-triggers --no-owner --no-privileges "$DUMP_DIR/storage-buckets.dump" 2>/dev/null || true
 
 # 4. Restaura schema + dados + triggers + RLS + constraints + RPCs do schema public
+DRILL_PHASE="restore-public-schema"
 if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges -v "$DUMP_DIR/public-full.dump" 2>"$DUMP_DIR/public-restore.log"; then
   tail -n 50 "$DUMP_DIR/public-restore.log" || true
-  RESTORE_ERR_HEAD="$(grep -i 'error:' "$DUMP_DIR/public-restore.log" | head -n 3 | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g')"
+  RESTORE_ERR_HEAD="$( (grep -i 'error' "$DUMP_DIR/public-restore.log" || tail -n 5 "$DUMP_DIR/public-restore.log") | head -n 4 | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g')"
   echo "::error title=PublicRestoreFailed::${RESTORE_ERR_HEAD:-Falha em pg_restore do schema public}"
   exit 1
 fi
 
+DRILL_PHASE="capture-restored-metrics"
 DST_METRICS="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
 
 # 5. Valida igualdade exata de metricas + integridade criptografica do registro restaurado
+DRILL_PHASE="query-restored-cipher"
 RESTORED_CIPHER_JSON="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "
   SELECT json_build_object(
     'id', id,
@@ -120,6 +143,7 @@ RESTORED_CIPHER_JSON="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=
   LIMIT 1;
 ")"
 
+DRILL_PHASE="verify-parity-and-decrypt"
 SRC_METRICS="$SRC_METRICS" DST_METRICS="$DST_METRICS" RESTORED_CIPHER_JSON="$RESTORED_CIPHER_JSON" \
 PG_DUMP_VER="$PG_DUMP_VER" PG_RESTORE_VER="$PG_RESTORE_VER" PSQL_VER="$PSQL_VER" \
 pnpm exec tsx -e '
@@ -128,39 +152,48 @@ import fs from "node:fs";
 import path from "node:path";
 import { decryptConnectionSecret } from "./src/modules/retail/payments";
 
-const src = JSON.parse(process.env.SRC_METRICS!);
-const dst = JSON.parse(process.env.DST_METRICS!);
-for (const key of Object.keys(src)) {
-  assert.equal(dst[key], src[key], `Divergencia apos restauracao em ${key}: src=${src[key]} dst=${dst[key]}`);
-}
-const rec = JSON.parse(process.env.RESTORED_CIPHER_JSON!);
-const dec = decryptConnectionSecret(rec.cipher, {
-  tenantId: rec.tenantId,
-  storeId: rec.storeId,
-  connectionId: rec.id,
-  provider: rec.provider,
-  environment: rec.environment,
-  field: "access_token",
-});
-assert(dec.plainText.startsWith("TEST-DEVESSENT-"), "Segredo sintetico restaurado decifrado com sucesso");
+try {
+  const src = JSON.parse(process.env.SRC_METRICS!);
+  const dst = JSON.parse(process.env.DST_METRICS!);
+  for (const key of Object.keys(src)) {
+    assert.equal(dst[key], src[key], `Divergencia apos restauracao em ${key}: src=${src[key]} dst=${dst[key]}`);
+  }
+  const rec = JSON.parse(process.env.RESTORED_CIPHER_JSON!);
+  const dec = decryptConnectionSecret(rec.cipher, {
+    tenantId: rec.tenantId,
+    storeId: rec.storeId,
+    connectionId: rec.id,
+    provider: rec.provider,
+    environment: rec.environment,
+    field: "access_token",
+  });
+  assert(dec.plainText.startsWith("TEST-DEVESSENT-"), "Segredo sintetico restaurado decifrado com sucesso");
 
-const evidenceDir = process.env.CI_EVIDENCE_DIR || "/tmp/ci-qa-evidence";
-fs.writeFileSync(
-  path.join(evidenceDir, "backup-restore-drill.json"),
-  JSON.stringify({
-    executedAt: new Date().toISOString(),
-    tools: {
-      pgDump: process.env.PG_DUMP_VER,
-      pgRestore: process.env.PG_RESTORE_VER,
-      psql: process.env.PSQL_VER,
-    },
-    sourceMetrics: src,
-    restoredMetrics: dst,
-    exactParityVerified: true,
-    encryptedCredentialRestoredAndDecrypted: true,
-    restoredCipherFormatVersion: dec.formatVersion,
-  }, null, 2),
-  "utf-8"
-);
-console.log("Backup & Restore drill 100% validado com paridade exata e integridade criptografica.");
+  const evidenceDir = process.env.CI_EVIDENCE_DIR || "/tmp/ci-qa-evidence";
+  fs.writeFileSync(
+    path.join(evidenceDir, "backup-restore-drill.json"),
+    JSON.stringify({
+      executedAt: new Date().toISOString(),
+      tools: {
+        pgDump: process.env.PG_DUMP_VER,
+        pgRestore: process.env.PG_RESTORE_VER,
+        psql: process.env.PSQL_VER,
+      },
+      sourceMetrics: src,
+      restoredMetrics: dst,
+      exactParityVerified: true,
+      encryptedCredentialRestoredAndDecrypted: true,
+      restoredCipherFormatVersion: dec.formatVersion,
+    }, null, 2),
+    "utf-8"
+  );
+  console.log("Backup & Restore drill 100% validado com paridade exata e integridade criptografica.");
+} catch (err) {
+  const msg = (err instanceof Error ? err.message : String(err))
+    .replace(/TEST-DEVESSENT-[A-Za-z0-9_-]+/g, "[REDACTED_TOKEN]")
+    .replace(/[\r\n]+/g, " ")
+    .slice(0, 500);
+  console.log(`::error title=RestoreDrillVerificationFailed::${msg}`);
+  throw err;
+}
 '
