@@ -120,6 +120,7 @@ PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --no-owne
 
 # 4. Restaura schema + dados + triggers + RLS + constraints + RPCs do schema public
 DRILL_PHASE="restore-public-schema"
+PGDATABASE="$RESTORE_DB" psql -X -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public;"
 if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges -v "$DUMP_DIR/public-full.dump" 2>"$DUMP_DIR/public-restore.log"; then
   tail -n 50 "$DUMP_DIR/public-restore.log" || true
   RESTORE_ERR_HEAD="$( (grep -i 'error' "$DUMP_DIR/public-restore.log" || tail -n 5 "$DUMP_DIR/public-restore.log") | head -n 4 | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g')"
