@@ -87,6 +87,8 @@ async function signInAndCollectSsrCookies(
 function sanitizeErrorForCiArtifact(msg: string): string {
   return msg
     .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "[REDACTED_JWT]")
+    .replace(/sb_secret_[A-Za-z0-9_-]+/g, "[REDACTED_SB_SECRET]")
+    .replace(/sbp_[A-Za-z0-9_-]+/g, "[REDACTED_SBP_TOKEN]")
     .replace(/TEST-DEVESSENT-[A-Za-z0-9_-]+/g, "[REDACTED_TEST_TOKEN]")
     .slice(0, 600);
 }
@@ -349,6 +351,8 @@ async function main() {
     console.log("✅ Compatibilidade HTTP + Serviços + Crypto de e734b5d pós-000016 aprovada.");
   } catch (err) {
     const safeMsg = sanitizeErrorForCiArtifact(err instanceof Error ? err.message : String(err));
+    const singleLineMsg = safeMsg.replace(/\s+/g, " ").trim();
+    console.log(`::error::Legacy e734b5d failed in phase=${phase}: ${singleLineMsg}`);
     fs.writeFileSync(
       path.join(evidenceDir, "legacy-e734b5d-report.json"),
       JSON.stringify(

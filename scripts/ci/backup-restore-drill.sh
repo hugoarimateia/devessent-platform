@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Drill real de backup lÃ³gico (pg_dump) e restauraÃ§Ã£o independente (pg_restore + psql)
-# Exclusivo do runner efÃªmero de CI (fail-closed contra qualquer host nÃ£o-loopback).
+# Drill real de backup logico (pg_dump) e restauracao independente (pg_restore + psql)
+# Exclusivo do runner efemero de CI (fail-closed contra qualquer host nao-loopback).
 
 DB_URL="${EPHEMERAL_QA_DB_URL:-}"
 if [ -z "$DB_URL" ]; then
-  echo "::error::EPHEMERAL_QA_DB_URL nÃ£o definido."
+  echo "::error::EPHEMERAL_QA_DB_URL nao definido."
   exit 1
 fi
 
@@ -15,7 +15,7 @@ eval "$(node -e '
 const u = new URL(process.env.EPHEMERAL_QA_DB_URL);
 const host = u.hostname.toLowerCase();
 if (!["127.0.0.1", "localhost"].includes(host)) {
-  console.error("BLOQUEIO CRÃTICO: backup-restore-drill sÃ³ aceita PostgreSQL local do runner:", host);
+  console.error("BLOQUEIO CRITICO: backup-restore-drill so aceita PostgreSQL local do runner:", host);
   process.exit(1);
 }
 const q = (s) => JSON.stringify(String(s));
@@ -63,9 +63,9 @@ SELECT json_build_object(
 "
 
 SRC_METRICS="$(PGDATABASE="$SRC_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
-echo "Origem ($SRC_DB) mÃ©tricas capturadas."
+echo "Origem ($SRC_DB) metricas capturadas."
 
-# 1. Dumps lÃ³gicos (schemas dependentes auth/storage/extensions + dados auth/storage + public completo)
+# 1. Dumps logicos (schemas dependentes auth/storage/extensions + dados auth/storage + public completo)
 PGDATABASE="$SRC_DB" pg_dump --format=custom --schema-only --schema=auth --schema=storage --schema=extensions -f "$DUMP_DIR/support-schemas.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=auth --table="auth.users" --table="auth.identities" -f "$DUMP_DIR/auth-data.dump"
 PGDATABASE="$SRC_DB" pg_dump --format=custom --data-only --schema=storage --table="storage.buckets" -f "$DUMP_DIR/storage-buckets.dump"
@@ -75,7 +75,7 @@ PGDATABASE="$SRC_DB" pg_dump --format=custom --schema=public -f "$DUMP_DIR/publi
 PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS ${RESTORE_DB};"
 PGDATABASE=postgres psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${RESTORE_DB};"
 
-# 3. Prepara schemas auxiliares e extensÃµes (pgcrypto) antes da restauraÃ§Ã£o
+# 3. Prepara schemas auxiliares e extensoes (pgcrypto) antes da restauracao
 PGDATABASE="$RESTORE_DB" psql -X -v ON_ERROR_STOP=1 -c "
   CREATE SCHEMA IF NOT EXISTS extensions;
   CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
@@ -83,7 +83,7 @@ PGDATABASE="$RESTORE_DB" psql -X -v ON_ERROR_STOP=1 -c "
 # Restaura suporte (auth/storage/extensions DDL); alguns objetos internos gerenciados podem existir previamente
 PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges "$DUMP_DIR/support-schemas.dump" 2>"$DUMP_DIR/support-restore.stderr" || true
 
-# Garante que schemas/tabelas essenciais auth e public funcionem mesmo se algum objeto interno de storage exigir privilÃ©gio de extensÃ£o Supabase
+# Garante que schemas/tabelas essenciais auth e public funcionem mesmo se algum objeto interno de storage exigir privilegio de extensao Supabase
 AUTH_USERS_OK="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -c "SELECT to_regclass('auth.users') IS NOT NULL;")"
 if [ "$AUTH_USERS_OK" != "t" ]; then
   echo "::error::Falha ao restaurar estrutura de auth.users em ${RESTORE_DB}"
@@ -96,14 +96,15 @@ PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --data-only --disable
 
 # 4. Restaura schema + dados + triggers + RLS + constraints + RPCs do schema public
 if ! PGDATABASE="$RESTORE_DB" pg_restore --dbname="$RESTORE_DB" --no-owner --no-privileges -v "$DUMP_DIR/public-full.dump" 2>"$DUMP_DIR/public-restore.log"; then
-  echo "::error::Falha na restauraÃ§Ã£o de public-full.dump em ${RESTORE_DB}:"
   tail -n 50 "$DUMP_DIR/public-restore.log" || true
+  RESTORE_ERR_HEAD="$(grep -i 'error:' "$DUMP_DIR/public-restore.log" | head -n 3 | tr '\r\n' ' ' | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g; s/postgres(ql)?:\/\/[^[:space:]]+/[REDACTED_URI]/g; s/[[:space:]]+/ /g')"
+  echo "::error title=PublicRestoreFailed::${RESTORE_ERR_HEAD:-Falha em pg_restore do schema public}"
   exit 1
 fi
 
 DST_METRICS="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "$METRICS_SQL")"
 
-# 5. Valida igualdade exata de mÃ©tricas + integridade criptogrÃ¡fica do registro restaurado
+# 5. Valida igualdade exata de metricas + integridade criptografica do registro restaurado
 RESTORED_CIPHER_JSON="$(PGDATABASE="$RESTORE_DB" psql -X -A -t -v ON_ERROR_STOP=1 -c "
   SELECT json_build_object(
     'id', id,
@@ -130,7 +131,7 @@ import { decryptConnectionSecret } from "./src/modules/retail/payments";
 const src = JSON.parse(process.env.SRC_METRICS!);
 const dst = JSON.parse(process.env.DST_METRICS!);
 for (const key of Object.keys(src)) {
-  assert.equal(dst[key], src[key], `DivergÃªncia apÃ³s restauraÃ§Ã£o em ${key}: src=${src[key]} dst=${dst[key]}`);
+  assert.equal(dst[key], src[key], `Divergencia apos restauracao em ${key}: src=${src[key]} dst=${dst[key]}`);
 }
 const rec = JSON.parse(process.env.RESTORED_CIPHER_JSON!);
 const dec = decryptConnectionSecret(rec.cipher, {
@@ -141,7 +142,7 @@ const dec = decryptConnectionSecret(rec.cipher, {
   environment: rec.environment,
   field: "access_token",
 });
-assert(dec.plainText.startsWith("TEST-DEVESSENT-"), "Segredo sintÃ©tico restaurado decifrado com sucesso");
+assert(dec.plainText.startsWith("TEST-DEVESSENT-"), "Segredo sintetico restaurado decifrado com sucesso");
 
 const evidenceDir = process.env.CI_EVIDENCE_DIR || "/tmp/ci-qa-evidence";
 fs.writeFileSync(
@@ -161,5 +162,5 @@ fs.writeFileSync(
   }, null, 2),
   "utf-8"
 );
-console.log("âœ… Backup & Restore drill 100% validado com paridade exata e integridade criptogrÃ¡fica.");
+console.log("Backup & Restore drill 100% validado com paridade exata e integridade criptografica.");
 '

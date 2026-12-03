@@ -195,6 +195,8 @@ jobs:
           if ! pnpm exec next build > /tmp/e734b5d-build.log 2>&1; then
             tail -n 45 /tmp/e734b5d-build.log
             tail -n 45 /tmp/e734b5d-build.log | sed -E 's/eyJ[A-Za-z0-9._-]+/[REDACTED]/g' > "$CI_EVIDENCE_DIR/legacy-build-error.txt"
+            BUILD_ERR_HEAD="$(tail -n 3 "$CI_EVIDENCE_DIR/legacy-build-error.txt" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g')"
+            echo "::error title=LegacyBuildFailed::${BUILD_ERR_HEAD}"
             exit 1
           fi
           cat /tmp/e734b5d-build.log

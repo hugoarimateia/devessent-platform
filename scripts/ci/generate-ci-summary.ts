@@ -69,6 +69,78 @@ function main() {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n", "utf-8");
   }
 
+  const emitNotice = (title: string, payload: unknown) => {
+    if (payload === null || payload === undefined) return;
+    const raw = JSON.stringify(payload).replace(/[\r\n]+/g, " ");
+    if (raw.length > 0) {
+      console.log(`::notice title=${title}::${raw}`);
+    }
+  };
+
+  if (stage0) {
+    emitNotice("Stage0", {
+      postgresVersion: stage0.postgresVersion,
+      migrationsAppliedCount: stage0.migrationsAppliedCount,
+      publicTablesCount: stage0.publicTablesCount,
+      storageBuckets: stage0.storageBuckets,
+      rlsCoverageCount: Array.isArray(stage0.rlsCoverage) ? stage0.rlsCoverage.length : 0,
+      allForceRls: Array.isArray(stage0.rlsCoverage)
+        ? stage0.rlsCoverage.every((r: { rls?: boolean; forceRls?: boolean }) => r.rls && r.forceRls)
+        : false,
+    });
+  }
+
+  if (stage1Diff) {
+    emitNotice("Stage1Diff", {
+      delta: stage1Diff.delta,
+      legacyRpcArgCount: stage1Diff.stage1Audit?.legacyRpcArgCount,
+      routingBackfillCount: stage1Diff.stage1Audit?.routingBackfillCount,
+      historicalPaymentPreserved: Boolean(
+        stage1Diff.stage1Audit?.historicalPayment &&
+          stage1Diff.stage1Audit.historicalPayment.amount_cents === 18500
+      ),
+    });
+  }
+
+  if (legacy) {
+    emitNotice("LegacyE734b5d", {
+      status: legacy.status,
+      failedPhase: legacy.failedPhase ?? null,
+      errorMessage: legacy.errorMessage ?? null,
+      authenticatedRoutes: legacy.authenticatedRoutes,
+      reconciledPaymentStatus: legacy.legacyServicesPost000016?.reconciledPaymentStatus ?? null,
+      cancelledPaymentStatus: legacy.legacyServicesPost000016?.cancelledPaymentStatus ?? null,
+      billingPlansCount: legacy.legacyServicesPost000016?.billingPlansCount ?? null,
+      billingTenantSubscriptionStatus:
+        legacy.legacyServicesPost000016?.billingTenantSubscriptionStatus ?? null,
+      v1EncryptDecryptRoundtrip: legacy.legacyServicesPost000016?.v1EncryptDecryptRoundtrip ?? null,
+    });
+  }
+
+  if (appStage1) {
+    emitNotice("AppStage1", {
+      rlsAndRbacChecks: appStage1.rlsAndRbacChecks,
+      stage1Checks: appStage1.stage1Checks,
+    });
+  }
+
+  if (appStage2) {
+    emitNotice("AppStage2", {
+      stage2Checks: appStage2.stage2Checks,
+    });
+  }
+
+  if (drill) {
+    emitNotice("BackupRestoreDrill", {
+      tools: drill.tools,
+      sourceMetrics: drill.sourceMetrics,
+      restoredMetrics: drill.restoredMetrics,
+      exactParityVerified: drill.exactParityVerified,
+      encryptedCredentialRestoredAndDecrypted: drill.encryptedCredentialRestoredAndDecrypted,
+      restoredCipherFormatVersion: drill.restoredCipherFormatVersion,
+    });
+  }
+
   console.log("✅ Resumo CI gerado e 0 padrões sensíveis encontrados nos artefatos.");
 }
 
