@@ -11,7 +11,8 @@ import {
 } from "@/lib/workspace/workspace-context";
 import { RetailModuleInactive } from "@/modules/retail/components/retail-module-inactive";
 import { RetailPaymentService } from "@/modules/retail/services/retail-payment-service";
-import { RetailPaymentsTable } from "@/modules/retail/components/retail-payments-table";
+import { RetailPaymentsWorkspace } from "@/modules/retail/components/retail-payments-workspace";
+import { getMercadoPagoOAuthPublicStatus } from "@/modules/retail/payments";
 import { RetailPermissionService } from "@/modules/retail/permissions/retail-permissions";
 import type {
   RetailPaymentMethod,
@@ -31,16 +32,19 @@ interface RetailPaymentsPageProps {
     period?: string;
     q?: string;
     page?: string;
+    tab?: string;
+    oauth_status?: string;
+    oauth_code?: string;
   }>;
 }
 
 export default async function RetailPaymentsPage({
   searchParams,
 }: RetailPaymentsPageProps) {
-  const [{ status, method, period, q, page }, supabase] = await Promise.all([
-    searchParams,
-    createClient(),
-  ]);
+  const [
+    { status, method, period, q, page, tab, oauth_status, oauth_code },
+    supabase,
+  ] = await Promise.all([searchParams, createClient()]);
 
   const periodDaysNum =
     period === "all" ? undefined : Math.max(1, Number(period || "30") || 30);
@@ -123,27 +127,42 @@ export default async function RetailPaymentsPage({
     hintTenantId && activeContext.tenantId === hintTenantId
   );
 
-  const [paymentsResult, stats, connection] = await Promise.all([
-    hintMatched && prefetchedPayments !== null
-      ? Promise.resolve(prefetchedPayments)
-      : RetailPaymentService.listPayments({
-          supabase,
-          context: activeContext,
-          filters: paymentFilters,
-        }),
-    hintMatched && prefetchedStats !== null
-      ? Promise.resolve(prefetchedStats)
-      : RetailPaymentService.getPaymentStats({
-          supabase,
-          context: activeContext,
-        }),
-    hintMatched && prefetchedConnection !== null
-      ? Promise.resolve(prefetchedConnection)
-      : RetailPaymentService.getConnectionSummary({
-          supabase,
-          context: activeContext,
-        }),
-  ]);
+  const [paymentsResult, stats, connection, connections, routing] =
+    await Promise.all([
+      hintMatched && prefetchedPayments !== null
+        ? Promise.resolve(prefetchedPayments)
+        : RetailPaymentService.listPayments({
+            supabase,
+            context: activeContext,
+            filters: paymentFilters,
+          }),
+      hintMatched && prefetchedStats !== null
+        ? Promise.resolve(prefetchedStats)
+        : RetailPaymentService.getPaymentStats({
+            supabase,
+            context: activeContext,
+          }),
+      hintMatched && prefetchedConnection !== null
+        ? Promise.resolve(prefetchedConnection)
+        : RetailPaymentService.getConnectionSummary({
+            supabase,
+            context: activeContext,
+          }),
+      RetailPaymentService.listStorePaymentConnections({
+        supabase,
+        context: activeContext,
+      }).catch(() => []),
+      RetailPaymentService.getStorePaymentRouting({
+        supabase,
+        context: activeContext,
+      }).catch(() => null),
+    ]);
+
+  const canManageConnections = RetailPermissionService.hasPermission(
+    activeContext.role,
+    "manage_store_payment_connections"
+  );
+  const oauthPublicStatus = getMercadoPagoOAuthPublicStatus();
 
   return (
     <div className="space-y-6">
@@ -181,13 +200,21 @@ export default async function RetailPaymentsPage({
         </div>
       </section>
 
-      <RetailPaymentsTable
+      <RetailPaymentsWorkspace
+        tenantId={activeContext.tenantId}
+        canManageConnections={canManageConnections}
+        initialTab={tab}
+        oauthStatusParam={oauth_status}
+        oauthCodeParam={oauth_code}
         items={paymentsResult.payments}
         totalCount={paymentsResult.totalCount}
         page={paymentsResult.page}
         totalPages={paymentsResult.totalPages}
         stats={stats}
         connection={connection}
+        connections={connections}
+        routing={routing}
+        oauthPublicStatus={oauthPublicStatus}
         initialStatusFilter={status || "all"}
         initialMethodFilter={method || "all"}
         initialPeriodDays={period || "30"}

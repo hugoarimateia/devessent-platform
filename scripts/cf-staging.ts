@@ -532,6 +532,52 @@ async function runSyncSecrets(): Promise<void> {
     if (mpMode) secretPayload.BILLING_PROVIDER_MODE = mpMode;
   }
 
+  // OAuth Merchant Connection (Phase 02.3 — isolado de BILLING_MP_*, opcional até ativação explícita)
+  const retailOAuthEnabled =
+    validated.rawVars.MERCADO_PAGO_OAUTH_ENABLED?.trim() || "";
+  const retailOAuthClientId =
+    validated.rawVars.MERCADO_PAGO_OAUTH_CLIENT_ID?.trim() || "";
+  const retailOAuthClientSecret =
+    validated.rawVars.MERCADO_PAGO_OAUTH_CLIENT_SECRET?.trim() || "";
+  const retailOAuthWebhookSecret =
+    validated.rawVars.MERCADO_PAGO_OAUTH_WEBHOOK_SECRET?.trim() || "";
+  const retailOAuthRedirectUri =
+    validated.rawVars.MERCADO_PAGO_OAUTH_REDIRECT_URI?.trim() || "";
+  const retailOAuthSandboxMode =
+    validated.rawVars.MERCADO_PAGO_OAUTH_SANDBOX_MODE?.trim() || "";
+
+  if (retailOAuthEnabled === "true") {
+    if (!retailOAuthClientId || !retailOAuthClientSecret || !retailOAuthRedirectUri) {
+      throw new Error(
+        "BLOQUEIO DE SEGURANÇA OAUTH: MERCADO_PAGO_OAUTH_CLIENT_ID, MERCADO_PAGO_OAUTH_CLIENT_SECRET e MERCADO_PAGO_OAUTH_REDIRECT_URI são obrigatórios quando MERCADO_PAGO_OAUTH_ENABLED=true."
+      );
+    }
+    if (retailOAuthSandboxMode && retailOAuthSandboxMode !== "true") {
+      throw new Error(
+        "BLOQUEIO FAIL-CLOSED OAUTH: MERCADO_PAGO_OAUTH_SANDBOX_MODE deve ser 'true' em Staging."
+      );
+    }
+  }
+
+  if (retailOAuthEnabled) {
+    secretPayload.MERCADO_PAGO_OAUTH_ENABLED = retailOAuthEnabled;
+  }
+  if (retailOAuthClientId) {
+    secretPayload.MERCADO_PAGO_OAUTH_CLIENT_ID = retailOAuthClientId;
+  }
+  if (retailOAuthClientSecret) {
+    secretPayload.MERCADO_PAGO_OAUTH_CLIENT_SECRET = retailOAuthClientSecret;
+  }
+  if (retailOAuthWebhookSecret) {
+    secretPayload.MERCADO_PAGO_OAUTH_WEBHOOK_SECRET = retailOAuthWebhookSecret;
+  }
+  if (retailOAuthRedirectUri) {
+    secretPayload.MERCADO_PAGO_OAUTH_REDIRECT_URI = retailOAuthRedirectUri;
+  }
+  if (retailOAuthSandboxMode) {
+    secretPayload.MERCADO_PAGO_OAUTH_SANDBOX_MODE = retailOAuthSandboxMode;
+  }
+
   const syncedKeyNames = Object.keys(secretPayload).join(", ");
 
   console.log("🔐 DevEssent Platform — Sincronização Segura de Cloudflare Secrets (STAGING)");

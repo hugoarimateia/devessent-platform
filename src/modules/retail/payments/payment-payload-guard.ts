@@ -33,15 +33,12 @@ export function assertRawPayloadByteLimit(
   }
 }
 
-/**
- * Lê o corpo HTTP em streaming interrompendo a leitura imediatamente quando o acumulado
- * ultrapassa maxBytes, evitando buffering integral na ausência de Content-Length (§13 / TD-02).
- */
-export async function readBoundedRequestBody(
-  request: Request,
-  maxBytes = DEFAULT_JSON_BOUNDS.maxBytes
+async function readBoundedStreamMessage(
+  msg: { headers: Headers; body: ReadableStream<Uint8Array> | null; text: () => Promise<string> },
+  maxBytes: number,
+  label: string
 ): Promise<string> {
-  const contentLengthHeader = request.headers.get("content-length");
+  const contentLengthHeader = msg.headers.get("content-length");
   if (contentLengthHeader !== null && contentLengthHeader.trim() !== "") {
     const declaredLength = Number(contentLengthHeader);
     if (!Number.isFinite(declaredLength) || declaredLength < 0) {
@@ -49,18 +46,18 @@ export async function readBoundedRequestBody(
     }
     if (declaredLength > maxBytes) {
       throw new PayloadTooLargeError(
-        `PAYLOAD_TOO_LARGE: Content-Length (${declaredLength}) excede o limite de ${maxBytes} bytes.`
+        `PAYLOAD_TOO_LARGE: Content-Length (${declaredLength}) excede o limite de ${maxBytes} bytes (${label}).`
       );
     }
   }
 
-  if (!request.body) {
-    const fallbackText = await request.text();
+  if (!msg.body) {
+    const fallbackText = await msg.text();
     assertRawPayloadByteLimit(fallbackText, maxBytes);
     return fallbackText;
   }
 
-  const reader = request.body.getReader();
+  const reader = msg.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
 
@@ -74,7 +71,7 @@ export async function readBoundedRequestBody(
       if (totalBytes > maxBytes) {
         await reader.cancel().catch(() => undefined);
         throw new PayloadTooLargeError(
-          `PAYLOAD_TOO_LARGE: Stream HTTP excedeu o limite real de ${maxBytes} bytes.`
+          `PAYLOAD_TOO_LARGE: Stream HTTP (${label}) excedeu o limite real de ${maxBytes} bytes.`
         );
       }
       chunks.push(value);
@@ -91,6 +88,56 @@ export async function readBoundedRequestBody(
   }
 
   return new TextDecoder("utf-8", { fatal: false }).decode(combined);
+}
+
+/**
+ * Lê o corpo HTTP de requisição em streaming interrompendo a leitura imediatamente quando o
+ * acumulado ultrapassa maxBytes (§13 / TD-02).
+ */
+export async function readBoundedRequestBody(
+  request: Request,
+  maxBytes = DEFAULT_JSON_BOUNDS.maxBytes
+): Promise<string> {
+  return readBoundedStreamMessage(request, maxBytes, "request");
+}
+
+/**
+ * Lê respostas externas de provedores com teto rígido de bytes antes de JSON.parse() (§24).
+ */
+export async function readBoundedResponseBody(
+  response: Response,
+  maxBytes = DEFAULT_JSON_BOUNDS.maxBytes
+): Promise<string> {
+  return readBoundedStreamMessage(response, maxBytes, "provider_response");
+}
+
+const DEFAULT_OAUTH_RETURN_PATH = "/dashboard/retail/pagamentos?tab=contas";
+
+/**
+ * Garante redirecionamento estritamente interno após callback OAuth, prevenindo open redirects (§7).
+ */
+export function sanitizeInternalReturnPath(
+  raw: string | null | undefined,
+  fallback = DEFAULT_OAUTH_RETURN_PATH
+): string {
+  const candidate = (raw || "").trim();
+  if (!candidate || candidate.length > 240) return fallback;
+  if (/[\r\n\0\\]/.test(candidate)) return fallback;
+  if (!candidate.startsWith("/dashboard/retail/pagamentos") || candidate.startsWith("//")) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(candidate, "https://devessent.internal");
+    if (
+      parsed.origin !== "https://devessent.internal" ||
+      !parsed.pathname.startsWith("/dashboard/retail/pagamentos")
+    ) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return fallback;
+  }
 }
 
 /**

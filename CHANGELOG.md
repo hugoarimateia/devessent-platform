@@ -22,6 +22,22 @@ Este projeto adota **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**:
 
 ---
 
+## [0.2.3 — Phase 02.3: Merchant Connection, OAuth PKCE & Scoped Webhooks] · Branch `feat/payment-hub-merchant-connection` *(2026-12-04)*
+
+> **Status de Ambiente:** Implementada nesta branch; **Staging (`devessent-platform-staging` / `auebnppzxcvtaaqqlbts`) permanece inalterado** na versão `16b62704-9b41-4172-975e-816c0340a062` (`5c35de2`) com migrations `000001`–`000016` (`000017` e `000018` ainda não aplicadas em Staging) e flags conservadoras (`PAYMENT_VAULT_WRITE_FORMAT="v1"`, `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"`, `MERCADO_PAGO_OAUTH_ENABLED="false"`).
+
+### Implementado na Phase 02.3
+- **Migration Aditiva [`20260301000018_retail_payment_merchant_connection.sql`](supabase/migrations/20260301000018_retail_payment_merchant_connection.sql):** coluna pública imutável `public_id` (`conn_...`) com trigger de imutabilidade, colunas de ciclo OAuth (`authorization_state`, `oauth_app_id`, `credential_version`, `refresh_lock_token`, `refresh_lock_expires_at`, `last_token_refresh_at`, `last_refresh_attempt_at`, `last_refresh_error_code`, `revoked_at`, `revocation_source`), tabela `retail_payment_oauth_states` (`FORCE ROW LEVEL SECURITY` exclusivo para `service_role`), auditoria de escopo em `retail_payment_events` (`connection_id`, `webhook_route_scope`), atualização de `deactivate_retail_payment_connection_tx` e 7 novas RPCs (incluindo `list_retail_payment_connections_v2_summary` com `#variable_conflict use_column`), mantendo compatibilidade total com `000016` e comutatividade out-of-order com `000017`.
+- **OAuth 2.0 + PKCE `S256` + Lifecycle & Refresh Lease:** módulos [`mercado-pago-oauth-config.ts`](src/modules/retail/payments/mercado-pago-oauth-config.ts), [`mercado-pago-oauth-client.ts`](src/modules/retail/payments/mercado-pago-oauth-client.ts) e [`merchant-oauth-service.ts`](src/modules/retail/services/merchant-oauth-service.ts) com isolamento estrito de `BILLING_MP_*`, estados single-use no banco, validação obrigatória `GET /users/me` (`site_id === "MLB"` + tag `test_user` em Sandbox), lease durável + controle otimista `credential_version`, proteção `refresh_inconclusive` preservando credenciais anteriores em falha transitória e distinção entre desconexão local e revogação remota (`mp-connect` `application.deauthorized`).
+- **Rotas HTTP & Webhooks Escopados:** endpoints `/api/retail/payments/mercado-pago/oauth/start`, `/api/retail/payments/mercado-pago/oauth/callback` e `/api/webhooks/retail/payments/[provider]/[connectionPublicId]` compartilhando streaming `readBoundedRequestBody` (`64 KB`), limites estruturais anti-DoS (`parseBoundedJson` — mitigação `TD-02` / `GHSA-mrhx-c7xc-m3w5`), deduplicação única entre rota legada e escopada e bloqueio `409 ConflictError` em ambiguidade legada.
+- **Interface `/dashboard/retail/pagamentos`:** Workspace em 3 abas acessíveis WAI-ARIA (`Transações`, `Contas & integrações`, `Conciliação`) em [`retail-payments-workspace.tsx`](src/modules/retail/components/retail-payments-workspace.tsx) com CTA `Conectar minha conta Mercado Pago`, banner allowlist de retorno OAuth, RBAC estrito (`owner`/`platform_admin` mutam; `manager` somente leitura; `staff` bloqueado) e zero segredos expostos.
+- **Documentação Operacional Mercado Pago:** adicionados guias em `docs/payments/` (`MERCHANT_CONNECTION_IMPLEMENTATION.md`, tutorial passo a passo `MERCADO_PAGO_OAUTH_SETUP.md`, `OAUTH_TOKEN_LIFECYCLE.md` e `SCOPED_WEBHOOKS_IMPLEMENTATION.md`).
+
+### Errata de Rastreabilidade (Run `47147799248`)
+- Na seção `0.2.2.2` abaixo, a referência curta `(86839b1)` grafada junto ao Run GitHub Actions `47147799248` constitui erro tipográfico documental: consulta direta à API oficial do GitHub e ao arquivo sanitizado `D:\DevEssent-Backups\ci-evidence\run-47147799248\sanitized-evidence-47147799248.json` confirma que o Run `47147799248` (`run_number: 8`, `conclusion: success`) executou sobre o **`head_sha: 5c35de2947acdf3838ea53abbde14efa2d42ab2b`** (`5c35de2`). Nenhum commit histórico ou arquivo arquivado em `D:\DevEssent-Backups\` foi alterado retroativamente.
+
+---
+
 ## [0.2.2.2 — Phase 02.2.2: Controlled Staging Rollout] · Branch `feat/payment-hub-core` *(2026-12-03)*
 
 ### Aplicado e Publicado em Staging (Gates 1–4)

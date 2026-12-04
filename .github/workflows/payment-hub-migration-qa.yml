@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/payment-hub-core
+      - feat/payment-hub-merchant-connection
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   ephemeral-postgres-migration-qa:
-    name: Ephemeral Supabase PG 17 QA (Stage 0 -> 000016 -> e734b5d -> App Nova -> 000017 -> Backup/Restore)
+    name: Ephemeral Supabase PG 17 QA (Stage 0 -> 000016 -> 000018 -> e734b5d -> App Nova -> 000017 --include-all -> Parity -> Backup/Restore)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -95,7 +96,7 @@ jobs:
           cp supabase/config.toml "$QA_WORKDIR/supabase/config.toml"
           for f in supabase/migrations/202603010000*.sql; do
             base="$(basename "$f")"
-            if [[ "$base" == *"000016"* ]] || [[ "$base" == *"000017"* ]]; then
+            if [[ "$base" == *"000016"* ]] || [[ "$base" == *"000017"* ]] || [[ "$base" == *"000018"* ]]; then
               continue
             fi
             cp "$f" "$QA_WORKDIR/supabase/migrations/$base"
@@ -151,8 +152,10 @@ jobs:
           source /tmp/devessent-ci-qa.env
           set +a
           pnpm exec tsx scripts/ci/stage0-audit-and-seed.ts
+          pg_dump --format=custom --schema-only --schema=auth --schema=storage --schema=extensions "$EPHEMERAL_QA_DB_URL" -f /tmp/devessent-stage0-support.dump
+          pg_dump --format=custom --schema-only --schema=public "$EPHEMERAL_QA_DB_URL" -f /tmp/devessent-stage0-public.dump
 
-      - name: Stage 1 — Aplicar exclusivamente migration 000016 e auditar schema pré vs pós-000016
+      - name: Stage 1a — Aplicar exclusivamente migration 000016 e auditar schema pré vs pós-000016
         shell: bash
         run: |
           QA_WORKDIR="/tmp/devessent-supabase-qa"
@@ -163,6 +166,29 @@ jobs:
           source /tmp/devessent-ci-qa.env
           set +a
           pnpm exec tsx scripts/ci/stage1-audit-diff.ts
+
+      - name: Stage 1b — Aplicar migration 000018 (sem 000017) simulando rollout Staging Phase 02.3
+        shell: bash
+        run: |
+          QA_WORKDIR="/tmp/devessent-supabase-qa"
+          cp supabase/migrations/20260301000018_retail_payment_merchant_connection.sql "$QA_WORKDIR/supabase/migrations/"
+          supabase migration up --workdir "$QA_WORKDIR" --yes
+
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          export PG_PATH_INFO="Stage 1b applied (000016 + 000018 without 000017)"
+          psql "$EPHEMERAL_QA_DB_URL" -X -v ON_ERROR_STOP=1 -c "
+            DO \$\$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.retail_payment_connections'::regclass AND conname = 'retail_payment_connections_tenant_id_key') THEN
+                RAISE EXCEPTION '000016 tenant_id_key unexpectedly dropped during Stage 1b';
+              END IF;
+              IF to_regclass('public.retail_payment_oauth_states') IS NULL THEN
+                RAISE EXCEPTION 'retail_payment_oauth_states missing after 000018';
+              END IF;
+            END \$\$;
+          "
 
       - name: Compatibilidade Real Aplicação Antiga (worktree e734b5d HTTP + Serviços pós-000016)
         shell: bash
@@ -220,7 +246,7 @@ jobs:
 
           pnpm exec tsx _ci_verify_legacy.ts
 
-      - name: Stage 1 App Nova — Executar suíte real (v1 / multiconnection=false / RLS JWTs / RPCs / Crypto)
+      - name: Stage 1 App Nova — Executar suítes reais pós-(000016 + 000018) sem 000017
         shell: bash
         run: |
           set -a
@@ -230,14 +256,14 @@ jobs:
           export PAYMENT_VAULT_WRITE_FORMAT=v1
           export PAYMENT_HUB_MULTICONNECTION_ENABLED=false
           export QA_REPORT_OUTPUT_PATH="$CI_EVIDENCE_DIR/app-stage1-report.json"
-          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts
+          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts tests/integration/payment-hub-merchant-connection-ci-qa.test.ts
 
-      - name: Stage 2 — Aplicar migration 000017 e validar multiconexão, concorrência 23505 e preservação histórica
+      - name: Stage 2 — Aplicar migration 000017 fora de ordem (--include-all) e validar multiconexão + Phase 02.3
         shell: bash
         run: |
           QA_WORKDIR="/tmp/devessent-supabase-qa"
           cp supabase/migrations/20260301000017_retail_payment_hub_enable_multiconnection.sql "$QA_WORKDIR/supabase/migrations/"
-          supabase migration up --workdir "$QA_WORKDIR" --yes
+          supabase migration up --workdir "$QA_WORKDIR" --include-all --yes
 
           set -a
           source /tmp/devessent-ci-qa.env
@@ -245,7 +271,31 @@ jobs:
           export PAYMENT_HUB_QA_STAGE=2
           export PAYMENT_VAULT_WRITE_FORMAT=v1
           export QA_REPORT_OUTPUT_PATH="$CI_EVIDENCE_DIR/app-stage2-report.json"
-          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts
+          pnpm exec vitest run tests/integration/payment-hub-core-cloud-qa.test.ts tests/integration/payment-hub-merchant-connection-ci-qa.test.ts
+
+      - name: Verificar paridade matemática de schema (Out-of-Order 000016->000018->000017 vs Linear 000016->000017->000018)
+        shell: bash
+        run: |
+          set -a
+          source /tmp/devessent-ci-qa.env
+          set +a
+          LINEAR_URL="$(node -e 'const u = new URL(process.env.EPHEMERAL_QA_DB_URL); u.pathname = "/devessent_linear_parity"; process.stdout.write(u.toString());')"
+          psql "$EPHEMERAL_QA_DB_URL" -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS devessent_linear_parity;"
+          psql "$EPHEMERAL_QA_DB_URL" -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE devessent_linear_parity;"
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;"
+          pg_restore --dbname="$LINEAR_URL" --no-owner --no-privileges /tmp/devessent-stage0-support.dump 2>/dev/null || true
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF to_regclass('auth.users') IS NULL THEN RAISE EXCEPTION 'auth.users missing on linear parity db'; END IF; END \$\$;"
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public;"
+          pg_restore --dbname="$LINEAR_URL" --no-owner --no-privileges /tmp/devessent-stage0-public.dump
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260301000016_retail_payment_hub_core.sql
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260301000017_retail_payment_hub_enable_multiconnection.sql
+          psql "$LINEAR_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20260301000018_retail_payment_merchant_connection.sql
+
+          pg_dump --schema=public --schema-only --no-owner --no-privileges "$EPHEMERAL_QA_DB_URL" | grep -v -E '^(--|SET |SELECT pg_catalog\.set_config|\\restrict|\\unrestrict)' > /tmp/schema-outoforder.sql
+          pg_dump --schema=public --schema-only --no-owner --no-privileges "$LINEAR_URL" | grep -v -E '^(--|SET |SELECT pg_catalog\.set_config|\\restrict|\\unrestrict)' > /tmp/schema-linear.sql
+          diff -u /tmp/schema-linear.sql /tmp/schema-outoforder.sql
+          psql "$EPHEMERAL_QA_DB_URL" -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS devessent_linear_parity;"
+          echo "Paridade 100% confirmada entre aplicacao linear (16->17->18) e rollout Staging out-of-order (16->18->17)."
 
       - name: Drill Real de Backup e Restauração em Banco Independente (pg_dump / pg_restore / psql)
         shell: bash
@@ -284,5 +334,5 @@ jobs:
         shell: bash
         run: |
           supabase stop --workdir /tmp/devessent-supabase-qa --no-backup >/dev/null 2>&1 || true
-          rm -rf /tmp/devessent-supabase-qa /tmp/wt-e734b5d /tmp/devessent-drill-dumps /tmp/devessent-ci-qa.env /tmp/devessent-ci-fixtures.json /tmp/e734b5d-server.log
+          rm -rf /tmp/devessent-supabase-qa /tmp/wt-e734b5d /tmp/devessent-drill-dumps /tmp/devessent-ci-qa.env /tmp/devessent-ci-fixtures.json /tmp/e734b5d-server.log /tmp/devessent-stage0-support.dump /tmp/devessent-stage0-public.dump /tmp/schema-outoforder.sql /tmp/schema-linear.sql
           git worktree prune >/dev/null 2>&1 || true

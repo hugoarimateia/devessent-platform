@@ -39,6 +39,7 @@ interface RetailPaymentsTableProps {
   initialMethodFilter: string;
   initialPeriodDays: string;
   initialSearch: string;
+  onOpenConnectionsTab?: () => void;
 }
 
 const STATUS_FILTER_OPTIONS: { value: string; label: string }[] = [
@@ -82,6 +83,7 @@ export function RetailPaymentsTable({
   initialMethodFilter,
   initialPeriodDays,
   initialSearch,
+  onOpenConnectionsTab,
 }: RetailPaymentsTableProps) {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = React.useState(initialStatusFilter || "all");
@@ -185,6 +187,15 @@ export function RetailPaymentsTable({
                 Conexão protegida e gerenciada pela DevEssent
               </span>
             </div>
+            {onOpenConnectionsTab && (
+              <button
+                type="button"
+                onClick={onOpenConnectionsTab}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-surface-border bg-surface hover:bg-surface-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+              >
+                Gerenciar conta
+              </button>
+            )}
           </div>
         </div>
       </div>

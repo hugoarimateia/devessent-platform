@@ -61,7 +61,7 @@ describe("Phase 02.2 — PaymentProviderRegistry & PaymentProviderCapabilities",
     expect(MERCADO_PAGO_CAPABILITY_PROFILE.theoretical.oauthMerchantConnect).toBe(true);
     expect(MERCADO_PAGO_CAPABILITY_PROFILE.theoretical.maxInstallments).toBe(12);
 
-    // Phase 02.2 implementa Checkout Pro Sandbox, estorno, cancelamento e reconciliacao — nao transparentes/OAuth
+    // Phase 02.3 habilita oauthMerchantConnect e oauthTokenRefresh no provedor Mercado Pago
     const impl = MERCADO_PAGO_CAPABILITY_PROFILE.implemented;
     expect(impl.hostedCheckoutFallback).toBe(true);
     expect(impl.fullRefund).toBe(true);
@@ -69,7 +69,8 @@ describe("Phase 02.2 — PaymentProviderRegistry & PaymentProviderCapabilities",
     expect(impl.cancelPending).toBe(true);
     expect(impl.pixTransparent).toBe(false);
     expect(impl.creditCardTransparent).toBe(false);
-    expect(impl.oauthMerchantConnect).toBe(false);
+    expect(impl.oauthMerchantConnect).toBe(true);
+    expect(impl.oauthTokenRefresh).toBe(true);
     expect(impl.installments).toBe(false);
     expect(impl.maxInstallments).toBe(1);
   });

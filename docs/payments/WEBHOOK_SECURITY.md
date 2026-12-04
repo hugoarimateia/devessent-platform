@@ -58,3 +58,6 @@ Nunca confiar exclusivamente no JSON recebido no webhook:
 5. **Verificação de pedido e empresa (`tenant_id`, `order_id`, `external_reference`):** confirma vínculo canônico sem permitir mistura entre lojas;
 6. **Verificação de valor e moeda (`amount_cents === retail_orders.total_cents` e `currency === "BRL"`):** diferenças disparam `rejected_divergence` e `divergence_alert`;
 7. **Verificação de ambiente e transição (`assertEnvironmentMatch` + anti-regressão de status):** eventos fora de ordem após `paid`/`refunded` são logados como `ignored_out_of_order`; aprovações após cancelamento do pedido registram `LATE_APPROVAL_ON_CANCELLED_ORDER` sem rebaixar estoque automaticamente.
+
+> [!NOTE]
+> **Atualização Phase `02.3`:** Consulte [`SCOPED_WEBHOOKS_IMPLEMENTATION.md`](./SCOPED_WEBHOOKS_IMPLEMENTATION.md) para detalhes do endpoint escopado `/api/webhooks/retail/payments/[provider]/[connectionPublicId]`, verificação `query.data.id === body.data.id`, resolução `409 AMBIGUOUS_WEBHOOK_CONNECTION` e eventos `mp-connect` (`application.deauthorized`).

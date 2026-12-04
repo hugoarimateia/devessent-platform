@@ -2902,22 +2902,33 @@ export type Database = {
         Row: {
           access_token_encrypted: string | null
           archived_at: string | null
+          authorization_state: string
           capabilities_snapshot: Json
           connected_at: string | null
           connection_mode: string
           connected_by_user_id: string | null
           created_at: string
+          credential_version: number
           disconnected_at: string | null
           environment: string
           id: string
           key_id: string
           key_version: number
           last_error_code: string | null
+          last_refresh_attempt_at: string | null
+          last_refresh_error_code: string | null
+          last_token_refresh_at: string | null
           last_verified_at: string | null
           metadata: Json
+          oauth_app_id: string | null
           provider: string
+          public_id: string
           public_key: string | null
+          refresh_lock_expires_at: string | null
+          refresh_lock_token: string | null
           refresh_token_encrypted: string | null
+          revocation_source: string | null
+          revoked_at: string | null
           scopes: string[]
           seller_account_id: string | null
           seller_account_label: string | null
@@ -2931,22 +2942,33 @@ export type Database = {
         Insert: {
           access_token_encrypted?: string | null
           archived_at?: string | null
+          authorization_state?: string
           capabilities_snapshot?: Json
           connected_at?: string | null
           connection_mode?: string
           connected_by_user_id?: string | null
           created_at?: string
+          credential_version?: number
           disconnected_at?: string | null
           environment?: string
           id?: string
           key_id?: string
           key_version?: number
           last_error_code?: string | null
+          last_refresh_attempt_at?: string | null
+          last_refresh_error_code?: string | null
+          last_token_refresh_at?: string | null
           last_verified_at?: string | null
           metadata?: Json
+          oauth_app_id?: string | null
           provider: string
+          public_id?: string
           public_key?: string | null
+          refresh_lock_expires_at?: string | null
+          refresh_lock_token?: string | null
           refresh_token_encrypted?: string | null
+          revocation_source?: string | null
+          revoked_at?: string | null
           scopes?: string[]
           seller_account_id?: string | null
           seller_account_label?: string | null
@@ -2960,22 +2982,33 @@ export type Database = {
         Update: {
           access_token_encrypted?: string | null
           archived_at?: string | null
+          authorization_state?: string
           capabilities_snapshot?: Json
           connected_at?: string | null
           connection_mode?: string
           connected_by_user_id?: string | null
           created_at?: string
+          credential_version?: number
           disconnected_at?: string | null
           environment?: string
           id?: string
           key_id?: string
           key_version?: number
           last_error_code?: string | null
+          last_refresh_attempt_at?: string | null
+          last_refresh_error_code?: string | null
+          last_token_refresh_at?: string | null
           last_verified_at?: string | null
           metadata?: Json
+          oauth_app_id?: string | null
           provider?: string
+          public_id?: string
           public_key?: string | null
+          refresh_lock_expires_at?: string | null
+          refresh_lock_token?: string | null
           refresh_token_encrypted?: string | null
+          revocation_source?: string | null
+          revoked_at?: string | null
           scopes?: string[]
           seller_account_id?: string | null
           seller_account_label?: string | null
@@ -3007,6 +3040,86 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "tenants"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      retail_payment_oauth_states: {
+        Row: {
+          actor_user_id: string
+          code_challenge: string
+          code_verifier_encrypted: string | null
+          completed_at: string | null
+          connection_id: string | null
+          consumed_at: string | null
+          created_at: string
+          environment: string
+          expires_at: string
+          id: string
+          nonce_hash: string
+          provider: string
+          redirect_uri: string
+          result_error_code: string | null
+          result_status: string | null
+          return_path: string
+          state_hash: string
+          status: string
+          store_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          actor_user_id: string
+          code_challenge: string
+          code_verifier_encrypted?: string | null
+          completed_at?: string | null
+          connection_id?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          environment?: string
+          expires_at: string
+          id?: string
+          nonce_hash: string
+          provider: string
+          redirect_uri: string
+          result_error_code?: string | null
+          result_status?: string | null
+          return_path?: string
+          state_hash: string
+          status?: string
+          store_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          actor_user_id?: string
+          code_challenge?: string
+          code_verifier_encrypted?: string | null
+          completed_at?: string | null
+          connection_id?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          environment?: string
+          expires_at?: string
+          id?: string
+          nonce_hash?: string
+          provider?: string
+          redirect_uri?: string
+          result_error_code?: string | null
+          result_status?: string | null
+          return_path?: string
+          state_hash?: string
+          status?: string
+          store_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_retail_oauth_states_store"
+            columns: ["store_id", "tenant_id"]
+            isOneToOne: false
+            referencedRelation: "retail_stores"
+            referencedColumns: ["id", "tenant_id"]
           },
         ]
       }
@@ -3078,6 +3191,7 @@ export type Database = {
       retail_payment_events: {
         Row: {
           amount_cents: number | null
+          connection_id: string | null
           created_at: string
           currency: string | null
           error_message: string | null
@@ -3095,9 +3209,11 @@ export type Database = {
           signature_verified: boolean
           store_id: string
           tenant_id: string
+          webhook_route_scope: string | null
         }
         Insert: {
           amount_cents?: number | null
+          connection_id?: string | null
           created_at?: string
           currency?: string | null
           error_message?: string | null
@@ -3115,9 +3231,11 @@ export type Database = {
           signature_verified?: boolean
           store_id: string
           tenant_id: string
+          webhook_route_scope?: string | null
         }
         Update: {
           amount_cents?: number | null
+          connection_id?: string | null
           created_at?: string
           currency?: string | null
           error_message?: string | null
@@ -3135,6 +3253,7 @@ export type Database = {
           signature_verified?: boolean
           store_id?: string
           tenant_id?: string
+          webhook_route_scope?: string | null
         }
         Relationships: [
           {
@@ -3943,6 +4062,40 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      acquire_retail_payment_token_refresh_lease_tx: {
+        Args: {
+          p_connection_id: string
+          p_lease_seconds?: number
+          p_lease_token: string
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
+      claim_retail_payment_oauth_state_tx: {
+        Args: {
+          p_actor_user_id: string
+          p_expected_tenant_id?: string | null
+          p_state_hash: string
+        }
+        Returns: Json
+      }
+      complete_retail_payment_token_refresh_tx: {
+        Args: {
+          p_access_token_encrypted?: string | null
+          p_connection_id: string
+          p_error_code?: string | null
+          p_expected_credential_version: number
+          p_key_id?: string | null
+          p_key_version?: number | null
+          p_lease_token: string
+          p_outcome: string
+          p_refresh_token_encrypted?: string | null
+          p_scopes?: string[] | null
+          p_tenant_id: string
+          p_token_expires_at?: string | null
+        }
+        Returns: Json
+      }
       create_public_retail_order: {
         Args: {
           p_cart_token_hash: string
@@ -3993,6 +4146,16 @@ export type Database = {
           p_connection_id: string
           p_mode: string
           p_tenant_id: string
+        }
+        Returns: Json
+      }
+      finalize_retail_payment_oauth_state_tx: {
+        Args: {
+          p_connection_id?: string | null
+          p_error_code?: string | null
+          p_mark_cancelled?: boolean
+          p_result_status: string
+          p_state_id: string
         }
         Returns: Json
       }
@@ -4087,6 +4250,55 @@ export type Database = {
           tenant_id: string
           token_expires_at: string | null
         }[]
+      }
+      list_retail_payment_connections_v2_summary: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          archived_at: string | null
+          authorization_state: string
+          capabilities_snapshot: Json
+          connected_at: string | null
+          connection_mode: string
+          credential_version: number
+          disconnected_at: string | null
+          environment: string
+          has_refresh_token: boolean
+          has_webhook_secret: boolean
+          id: string
+          key_id: string
+          key_version: number
+          last_error_code: string | null
+          last_refresh_attempt_at: string | null
+          last_refresh_error_code: string | null
+          last_token_refresh_at: string | null
+          last_verified_at: string | null
+          oauth_app_id: string | null
+          provider: string
+          public_id: string
+          public_key: string | null
+          revocation_source: string | null
+          revoked_at: string | null
+          scopes: string[]
+          seller_account_id: string | null
+          seller_account_label: string | null
+          status: string
+          store_id: string
+          tenant_id: string
+          token_expires_at: string | null
+        }[]
+      }
+      mark_retail_payment_connection_revoked_tx: {
+        Args: {
+          p_connection_id: string
+          p_error_code?: string
+          p_source?: string
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
+      purge_expired_retail_payment_oauth_states_tx: {
+        Args: { p_retention_hours?: number }
+        Returns: number
       }
       upsert_retail_payment_routing_config: {
         Args: {

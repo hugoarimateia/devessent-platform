@@ -38,10 +38,10 @@ const CATALOG_METADATA: Record<PaymentProviderCatalogId, RegisteredProviderMetad
     displayName: "Mercado Pago Checkout Pro",
     operational: true,
     supportedEnvironments: ["sandbox"],
-    plannedPhase: "Phase 02.2 (Sandbox Checkout Pro) · Transparente na 02.4",
+    plannedPhase: "Phase 02.3 (OAuth PKCE + Checkout Pro Sandbox) · Transparente na 02.4",
     capabilityProfile: MERCADO_PAGO_CAPABILITY_PROFILE,
     notes:
-      "Provedor operacional em modo Sandbox (Checkout Pro). OAuth e Pix/Cartao transparentes serao ativados nas subfases 02.3 e 02.4.",
+      "Provedor operacional em modo Sandbox (Checkout Pro + OAuth 2.0 PKCE + refresh token). Pix e Cartão transparentes serão ativados na Phase 02.4.",
   },
   xampp_sandbox: {
     id: "xampp_sandbox",

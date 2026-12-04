@@ -51,7 +51,11 @@ function applyEdgeSecurityHeaders(
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
 
-  if (pathname.startsWith("/auth/") || pathname.startsWith("/convite")) {
+  if (
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/convite") ||
+    pathname.startsWith("/api/retail/payments/")
+  ) {
     response.headers.set("Referrer-Policy", "no-referrer");
   }
 

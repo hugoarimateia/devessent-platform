@@ -375,4 +375,52 @@ describe("Phase 02.2 — Payment Hub Core Controlled Integration & Migration Con
     });
     expect(v2Sample.ciphertext.startsWith("v2:")).toBe(true);
   });
+
+  it("3. Verifica contratos SQL/RLS/Trigger/RPC da migration 000018 e compatibilidade out-of-order com 000016/000017", () => {
+    const m18 = fs.readFileSync(
+      path.resolve("supabase/migrations/20260301000018_retail_payment_merchant_connection.sql"),
+      "utf-8"
+    );
+
+    // 1. public_id imutavel + check + unique
+    expect(m18).toMatch(/ADD COLUMN IF NOT EXISTS public_id TEXT/);
+    expect(m18).toMatch(/uq_retail_payment_connections_public_id/);
+    expect(m18).toMatch(/chk_retail_payment_connections_public_id/);
+    expect(m18).toMatch(/trg_retail_payment_connections_immutable_public_id/);
+
+    // 2. Nao remove constraints unicas da 000016 nem chama DROP CONSTRAINT para 000017
+    expect(m18).not.toMatch(/DROP CONSTRAINT[^;]*retail_payment_connections_(tenant|store)_id_key/i);
+
+    // 3. Tabela retail_payment_oauth_states protegida com FORCE RLS e acesso apenas service_role
+    expect(m18).toMatch(/CREATE TABLE IF NOT EXISTS public\.retail_payment_oauth_states/);
+    expect(m18).toMatch(/ALTER TABLE public\.retail_payment_oauth_states ENABLE ROW LEVEL SECURITY;/);
+    expect(m18).toMatch(/ALTER TABLE public\.retail_payment_oauth_states FORCE ROW LEVEL SECURITY;/);
+    expect(m18).toMatch(/REVOKE ALL ON TABLE public\.retail_payment_oauth_states FROM PUBLIC, anon, authenticated;/);
+
+    // 4. Todas as 7 novas RPCs presentes, #variable_conflict use_column na v2 summary e privilegios estritos
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.list_retail_payment_connections_v2_summary/);
+    expect(m18).toMatch(/#variable_conflict use_column/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.claim_retail_payment_oauth_state_tx/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.finalize_retail_payment_oauth_state_tx/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.purge_expired_retail_payment_oauth_states_tx/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.acquire_retail_payment_token_refresh_lease_tx/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.complete_retail_payment_token_refresh_tx/);
+    expect(m18).toMatch(/CREATE OR REPLACE FUNCTION public\.mark_retail_payment_connection_revoked_tx/);
+
+    expect(m18).toMatch(
+      /REVOKE ALL ON FUNCTION public\.list_retail_payment_connections_v2_summary\(UUID\) FROM PUBLIC, anon;/
+    );
+    expect(m18).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.list_retail_payment_connections_v2_summary\(UUID\) TO authenticated, service_role;/
+    );
+    expect(m18).toMatch(
+      /REVOKE ALL ON FUNCTION public\.claim_retail_payment_oauth_state_tx\(TEXT, UUID, UUID\) FROM PUBLIC, anon, authenticated;/
+    );
+    expect(m18).toMatch(
+      /REVOKE ALL ON FUNCTION public\.acquire_retail_payment_token_refresh_lease_tx\(UUID, UUID, TEXT, INTEGER\) FROM PUBLIC, anon, authenticated;/
+    );
+    expect(m18).toMatch(
+      /REVOKE ALL ON FUNCTION public\.mark_retail_payment_connection_revoked_tx\(UUID, UUID, TEXT, TEXT\) FROM PUBLIC, anon, authenticated;/
+    );
+  });
 });

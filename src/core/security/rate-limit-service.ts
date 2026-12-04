@@ -70,6 +70,22 @@ export const RATE_LIMIT_POLICIES = {
     message:
       "Muitas tentativas de inicialização de pagamento em sequência. Aguarde alguns minutos antes de tentar novamente.",
   },
+  retailPaymentOAuthStart: {
+    scope: "retail:payment_oauth_start",
+    maxAttempts: 20,
+    windowSeconds: 300,
+    blockSeconds: 300,
+    message:
+      "Muitas solicitações de conexão OAuth em sequência. Aguarde alguns minutos antes de tentar novamente.",
+  },
+  retailPaymentOAuthCallback: {
+    scope: "retail:payment_oauth_callback",
+    maxAttempts: 30,
+    windowSeconds: 300,
+    blockSeconds: 300,
+    message:
+      "Muitas tentativas de retorno OAuth em sequência. Aguarde alguns minutos e inicie uma nova conexão.",
+  },
   retailPaymentWebhook: {
     scope: "retail:payment_webhook",
     maxAttempts: 120,

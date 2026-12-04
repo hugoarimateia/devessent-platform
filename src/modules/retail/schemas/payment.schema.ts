@@ -151,6 +151,25 @@ export const upsertPaymentRoutingSchema = z
   })
   .strict();
 
+export const startMercadoPagoOAuthSchema = z
+  .object({
+    returnPath: z.string().trim().max(240).optional(),
+  })
+  .strict();
+
+export const refreshConnectionTokenSchema = z
+  .object({
+    connectionId: z.string().uuid("Identificador da conexão inválido."),
+  })
+  .strict();
+
+export const toggleHostedCheckoutPauseSchema = z
+  .object({
+    connectionId: z.string().uuid("Identificador da conexão inválido."),
+    paused: z.boolean(),
+  })
+  .strict();
+
 export type ConnectPaymentAccountInput = z.infer<typeof connectPaymentAccountSchema>;
 export type ConnectStorePaymentConnectionInput = z.infer<
   typeof connectStorePaymentConnectionSchema

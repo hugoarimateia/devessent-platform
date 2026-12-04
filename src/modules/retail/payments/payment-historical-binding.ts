@@ -31,6 +31,7 @@ export function assertHistoricalPaymentBinding(params: {
   connection: HistoricalConnectionRecord | null | undefined;
   requireAccessToken?: boolean;
   requireWebhookSecret?: boolean;
+  hasAppWebhookSecret?: boolean;
 }): HistoricalConnectionRecord {
   const { payment, connection } = params;
 
@@ -88,7 +89,7 @@ export function assertHistoricalPaymentBinding(params: {
     );
   }
 
-  if (params.requireWebhookSecret && !connection.webhookSecretEncrypted) {
+  if (params.requireWebhookSecret && !connection.webhookSecretEncrypted && !params.hasAppWebhookSecret) {
     throw new ConflictError(
       `HISTORICAL_CONNECTION_CREDENTIALS_REVOKED: O segredo de webhook da conexao '${connection.id}' nao esta mais disponivel.`
     );

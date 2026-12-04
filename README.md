@@ -2,7 +2,8 @@
 
 > **Infraestrutura SaaS Multiempresa da DevEssent** · **Arquitetura Oficial Docker-Free** ([ADR 004](./docs/decisions/004-docker-free-architecture.md))  
 > **Baseline Técnica Consolidada V1.0:** Candidata `v1.0.0-rc.1` · Branch `origin/chore/v1-technical-consolidation` (`e734b5d` anterior + docs consolidados)  
-> **Ambiente Online de Staging (Phase 02.2.2 Ativa):** `https://devessent-platform-staging.devessent.workers.dev` · Branch `feat/payment-hub-core` (`5c35de2`) · Worker Version ID `16b62704-9b41-4172-975e-816c0340a062` · Migration `000016` aplicada (`000017` pendente)
+> **Ambiente Online de Staging (Ativo):** `https://devessent-platform-staging.devessent.workers.dev` · Commit publicado `5c35de2` · Worker Version ID `16b62704-9b41-4172-975e-816c0340a062` · Migration `000016` aplicada (`000017`/`000018` pendentes)  
+> **Branch em Desenvolvimento (`Phase 02.3`):** `feat/payment-hub-merchant-connection` — OAuth PKCE `S256` Lojista & Webhooks Escopados (ver [Tutorial OAuth Mercado Pago](./docs/payments/MERCADO_PAGO_OAUTH_SETUP.md))
 
 ---
 

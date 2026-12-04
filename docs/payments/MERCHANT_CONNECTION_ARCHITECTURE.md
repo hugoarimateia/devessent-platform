@@ -1,6 +1,6 @@
 # Arquitetura de Conexão de Contas Financeiras do Lojista
 
-> **Subfases:** `02.1` (Especificação) → **`02.2` (RBAC `owner`, múltiplas conexões no schema `000016`/`000017`, `testConnection()`, desativação/arquivamento e `retail_payment_routing_configs` implementados; OAuth PKCE UI previsto para `02.3`)**
+> **Subfases:** `02.1` (Especificação) → `02.2` (`RBAC owner`, `000016`, `testConnection()`, roteamento) → **`02.3` (Implementada na branch `feat/payment-hub-merchant-connection`: OAuth PKCE `S256`, `retail_payment_oauth_states`, refresh lease, `public_id` / webhooks escopados & UI em abas — ver [`MERCHANT_CONNECTION_IMPLEMENTATION.md`](./MERCHANT_CONNECTION_IMPLEMENTATION.md) e [`MERCADO_PAGO_OAUTH_SETUP.md`](./MERCADO_PAGO_OAUTH_SETUP.md))**
 
 ---
 

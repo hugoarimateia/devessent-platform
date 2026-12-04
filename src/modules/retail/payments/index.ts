@@ -1,3 +1,5 @@
+export * from "./mercado-pago-oauth-client";
+export * from "./mercado-pago-oauth-config";
 export * from "./payment-capabilities";
 export * from "./payment-crypto";
 export * from "./payment-historical-binding";

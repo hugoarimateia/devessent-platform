@@ -62,6 +62,8 @@ SELECT json_build_object(
   'retailPaymentsCount', (SELECT count(*)::int FROM public.retail_payments),
   'retailPaymentsSumCents', COALESCE((SELECT sum(amount_cents)::bigint FROM public.retail_payments), 0),
   'connectionsCount', (SELECT count(*)::int FROM public.retail_payment_connections),
+  'connectionsWithPublicIdCount', (SELECT count(*)::int FROM public.retail_payment_connections WHERE public_id ~ '^conn_[a-z0-9]{16,40}$'),
+  'oauthStatesCount', (SELECT count(*)::int FROM public.retail_payment_oauth_states),
   'routingCount', (SELECT count(*)::int FROM public.retail_payment_routing_configs),
   'publicTriggersCount', (SELECT count(*)::int FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal),
   'publicConstraintsCount', (SELECT count(*)::int FROM pg_constraint con JOIN pg_namespace n ON n.oid=con.connamespace WHERE n.nspname='public'),

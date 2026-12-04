@@ -15,6 +15,7 @@ import {
   RateLimitService,
 } from "@/core/security/rate-limit-service";
 import { RetailPaymentService } from "../services/retail-payment-service";
+import { MerchantOAuthService } from "../services/merchant-oauth-service";
 import { RetailStoreService } from "../services/retail-store-service";
 import { readStoreOrderReceiptToken, hashOpaqueToken } from "../services/retail-cart-cookie";
 import { assertJsonStructureBounds, type ConnectionVerificationResult } from "../payments";
@@ -843,6 +844,132 @@ export async function upsertStorePaymentRoutingAction(
       error: toPublicErrorMessage(
         err,
         "Não foi possível atualizar o roteamento financeiro."
+      ),
+    };
+  }
+}
+
+/**
+ * 15. Iniciar fluxo oficial OAuth 2.0 + PKCE com o Mercado Pago (Owner ou Platform Admin)
+ */
+export async function startMercadoPagoOAuthAction(
+  tenantId: string,
+  input?: { returnPath?: string }
+): Promise<PaymentActionResult<{ authorizeUrl: string; expiresAt: string }>> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input ?? {});
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const result = await MerchantOAuthService.startMercadoPagoAuthorization({
+      supabase,
+      context,
+      returnPath: input?.returnPath,
+    });
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(
+        err,
+        "Não foi possível iniciar a conexão OAuth com o Mercado Pago."
+      ),
+    };
+  }
+}
+
+/**
+ * 16. Renovar credencial OAuth manualmente sob demanda (§12)
+ */
+export async function refreshStorePaymentConnectionTokenAction(
+  tenantId: string,
+  input: { connectionId: string }
+): Promise<
+  PaymentActionResult<{
+    connectionId: string;
+    tokenExpiresAt: string | null;
+    credentialVersion: number;
+  }>
+> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    const result = await MerchantOAuthService.manualRefreshStoreConnection({
+      supabase,
+      context,
+      connectionId: input.connectionId,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: true,
+      message: "Credencial OAuth renovada com segurança.",
+      data: result,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(
+        err,
+        "Não foi possível renovar a credencial da conta Mercado Pago."
+      ),
+    };
+  }
+}
+
+/**
+ * 17. Pausar ou reativar novas cobranças sem descartar a conexão ou histórico (§13)
+ */
+export async function toggleStoreHostedCheckoutPauseAction(
+  tenantId: string,
+  input: { connectionId: string; paused: boolean }
+): Promise<PaymentActionResult> {
+  const supabase = await createClient();
+  const sessionUser = await AuthService.getSessionUser(supabase);
+  if (!sessionUser) redirect("/login");
+
+  try {
+    await guardPaymentConfigAction(sessionUser.id, tenantId, input);
+    const context = await TenantService.resolveTenantContext(
+      supabase,
+      sessionUser.id,
+      tenantId
+    );
+    await MerchantOAuthService.toggleHostedCheckoutPause({
+      supabase,
+      context,
+      connectionId: input.connectionId,
+      paused: input.paused,
+    });
+    await revalidatePaymentPaths(supabase, context.tenantId);
+    return {
+      success: true,
+      message: input.paused
+        ? "Novas cobranças foram pausadas com segurança sem apagar a conexão."
+        : "Novas cobranças foram reativadas para esta loja.",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: toPublicErrorMessage(
+        err,
+        "Não foi possível alterar o estado operacional das cobranças."
       ),
     };
   }

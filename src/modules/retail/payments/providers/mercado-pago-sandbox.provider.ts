@@ -7,6 +7,7 @@ import {
   type PaymentProviderCapabilities,
   type ProviderCapabilityProfile,
 } from "../payment-capabilities";
+import { readBoundedResponseBody } from "../payment-payload-guard";
 import type {
   AuthoritativeTransactionRecord,
   ConfirmedRefundRecord,
@@ -156,6 +157,8 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         checkedAt,
         errorCode: null,
         message: "Conexao Sandbox deterministica verificada sem movimentacao financeira.",
+        diagnosticState: "connected",
+        needsReauthorization: false,
       };
     }
 
@@ -179,10 +182,20 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         checkedAt,
         errorCode: "PROVIDER_TIMEOUT_OR_NETWORK",
         message: "Tempo limite ou erro de rede ao consultar titularidade no Mercado Pago.",
+        diagnosticState: "temporary_unavailable",
+        needsReauthorization: false,
       };
     }
 
     if (!res.ok) {
+      const diagnosticState =
+        res.status === 401
+          ? "credential_expired"
+          : res.status === 403
+            ? "revoked"
+            : res.status >= 500 || res.status === 429
+              ? "temporary_unavailable"
+              : "reconnection_required";
       return {
         ok: false,
         provider: "mercado_pago",
@@ -192,10 +205,13 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         checkedAt,
         errorCode: `HTTP_${res.status}`,
         message: `Mercado Pago recusou a verificacao de credencial (HTTP ${res.status}).`,
+        diagnosticState,
+        needsReauthorization: res.status === 401 || res.status === 403,
       };
     }
 
-    const userMe = (await res.json()) as {
+    const rawUserText = await readBoundedResponseBody(res, 64 * 1024);
+    const userMe = JSON.parse(rawUserText || "{}") as {
       id?: number | string;
       site_id?: string;
       tags?: string[];
@@ -219,6 +235,8 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
         checkedAt,
         errorCode: "SELLER_ACCOUNT_MISMATCH",
         message: "O identificador da conta Mercado Pago diverge da conta configurada na conexao.",
+        diagnosticState: "reconnection_required",
+        needsReauthorization: true,
       };
     }
 
@@ -231,6 +249,8 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       checkedAt,
       errorCode: null,
       message: "Conta de teste Mercado Pago Sandbox (MLB) verificada via /users/me.",
+      diagnosticState: "connected",
+      needsReauthorization: false,
     };
   }
 
@@ -498,6 +518,7 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       id?: string | number;
       type?: string;
       action?: string;
+      user_id?: string | number;
       live_mode?: boolean;
       data?: { id?: string | number };
     } = {};
@@ -514,9 +535,16 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       );
     }
 
-    const dataIdRaw =
-      input.query["data.id"] ||
-      (bodyObj.data?.id !== undefined ? String(bodyObj.data.id) : "");
+    const queryDataId = input.query["data.id"]?.trim() || "";
+    const bodyDataId = bodyObj.data?.id !== undefined ? String(bodyObj.data.id).trim() : "";
+
+    if (queryDataId && bodyDataId && queryDataId !== bodyDataId) {
+      throw new ValidationError(
+        "WEBHOOK_ID_MISMATCH: Identificador data.id da query diverge do corpo da notificação."
+      );
+    }
+
+    const dataIdRaw = queryDataId || bodyDataId;
 
     if (!dataIdRaw || !/^[A-Za-z0-9_-]+$/.test(dataIdRaw)) {
       throw new ValidationError("Identificador data.id ausente ou inválido na notificação.");
@@ -559,17 +587,26 @@ export class MercadoPagoSandboxProvider implements RetailPaymentProvider {
       throw new ForbiddenError("Assinatura criptográfica HMAC-SHA256 do webhook inválida.");
     }
 
-    const action = String(bodyObj.action || "payment.updated");
+    const eventTypeRaw = String(bodyObj.type || "payment").trim().toLowerCase();
+    const isMpConnect = eventTypeRaw === "mp-connect";
+    const action = String(bodyObj.action || (isMpConnect ? "application.deauthorized" : "payment.updated"));
     const notifId = bodyObj.id !== undefined ? String(bodyObj.id) : xRequestId;
-    const externalEventId = `mp:${notifId}:${action}:${dataIdRaw}`;
+    const externalEventId = isMpConnect
+      ? `mp-connect:${notifId}:${action}:${dataIdRaw}`
+      : `mp:${notifId}:${action}:${dataIdRaw}`;
 
     return {
       verified: true,
       externalEventId,
-      eventType: `webhook.${action}`,
+      eventType: isMpConnect ? `mp-connect.${action}` : `webhook.${action}`,
       externalPaymentId: dataIdRaw,
       action,
       timestampSeconds: tsSeconds,
+      eventKind: isMpConnect ? "mp-connect" : "payment",
+      sellerUserId:
+        bodyObj.user_id !== undefined && bodyObj.user_id !== null
+          ? String(bodyObj.user_id).trim()
+          : undefined,
     };
   }
 

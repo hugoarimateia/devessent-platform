@@ -393,6 +393,33 @@ export type RetailPaymentConnectionStatus =
   | "error"
   | "archived";
 
+export type RetailPaymentAuthorizationState =
+  | "manual"
+  | "authorized"
+  | "refresh_in_progress"
+  | "refresh_inconclusive"
+  | "reauthorization_required"
+  | "revoked_remote"
+  | "disconnected_local"
+  | "expired"
+  | "error"
+  | "archived";
+
+export type RetailPaymentRevocationSource =
+  | "merchant_local"
+  | "admin_local"
+  | "provider_webhook"
+  | "provider_rejected";
+
+export interface MercadoPagoOAuthPublicStatus {
+  enabled: boolean;
+  configured: boolean;
+  environment: "sandbox";
+  redirectUri: string;
+  hasWebhookSecret: boolean;
+  missingKeys: string[];
+}
+
 export type RetailPaymentStatus =
   | "not_started"
   | "pending"
@@ -426,24 +453,36 @@ export type RetailPaymentEventProcessingStatus =
  */
 export interface RetailPaymentConnectionSummary {
   id: string | null;
+  publicId?: string | null;
   tenantId: string;
   storeId: string;
   provider: RetailPaymentProviderName;
   environment: RetailPaymentEnvironment;
   status: RetailPaymentConnectionStatus;
+  authorizationState?: RetailPaymentAuthorizationState;
   connectionMode?: RetailPaymentConnectionMode;
   keyVersion?: number;
   keyId?: string;
+  credentialVersion?: number;
+  oauthAppId?: string | null;
+  scopes?: string[];
   capabilities?: PaymentProviderCapabilities;
   sellerAccountId: string | null;
   sellerAccountLabel: string | null;
   publicKey: string | null;
   tokenExpiresAt: string | null;
+  lastTokenRefreshAt?: string | null;
+  lastRefreshAttemptAt?: string | null;
+  lastRefreshErrorCode?: string | null;
   connectedAt: string | null;
   disconnectedAt: string | null;
+  revokedAt?: string | null;
+  revocationSource?: RetailPaymentRevocationSource | null;
   lastVerifiedAt: string | null;
   lastErrorCode?: string | null;
   archivedAt?: string | null;
+  hasRefreshToken?: boolean;
+  hasWebhookSecret?: boolean;
 }
 
 export interface RetailPaymentRoutingConfigSummary {

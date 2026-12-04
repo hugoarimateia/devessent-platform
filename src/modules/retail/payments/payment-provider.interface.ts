@@ -70,6 +70,15 @@ export interface TestConnectionInput {
   environment: RetailPaymentEnvironment;
 }
 
+export type ConnectionDiagnosticState =
+  | "connected"
+  | "credential_expired"
+  | "reconnection_required"
+  | "revoked"
+  | "disconnected"
+  | "temporary_unavailable"
+  | "incomplete_configuration";
+
 export interface ConnectionVerificationResult {
   ok: boolean;
   provider: RetailPaymentProviderName;
@@ -79,6 +88,13 @@ export interface ConnectionVerificationResult {
   checkedAt: string;
   errorCode: string | null;
   message: string;
+  diagnosticState?: ConnectionDiagnosticState;
+  tokenExpiresAt?: string | null;
+  tokenRefreshAttempted?: boolean;
+  tokenRefreshOutcome?: string | null;
+  effectiveCapabilities?: PaymentProviderCapabilities;
+  grantedScopes?: string[];
+  needsReauthorization?: boolean;
 }
 
 export interface CreatePixChargeInput {
@@ -180,6 +196,8 @@ export interface ValidatedWebhookNotification {
   externalPaymentId: string;
   action: string;
   timestampSeconds: number;
+  eventKind?: "payment" | "mp-connect";
+  sellerUserId?: string;
 }
 
 export interface RequestRefundInput {

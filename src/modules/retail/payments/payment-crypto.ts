@@ -11,7 +11,13 @@ import { ForbiddenError, ValidationError } from "@/core/errors/app-error";
 export type PaymentSecretField =
   | "access_token"
   | "refresh_token"
-  | "webhook_secret";
+  | "webhook_secret"
+  | "oauth_pkce_verifier";
+
+export function hashOAuthTokenSha256(raw: string): string {
+  assertServerOnly();
+  return createHash("sha256").update(raw, "utf-8").digest("hex");
+}
 
 export interface PaymentSecretContext {
   tenantId: string;
@@ -664,14 +670,9 @@ export function createSignedOAuthState(params: {
   return `${encoded}.${sig}`;
 }
 
-export function verifySignedOAuthState(params: {
-  rawState: string;
-  expectedTenantId: string;
-  expectedActorUserId: string;
-  codeVerifier: string;
-}): OAuthStateClaims {
+export function decodeAndVerifyOAuthStateSignature(rawState: string): OAuthStateClaims {
   assertServerOnly();
-  const parts = (params.rawState || "").split(".");
+  const parts = (rawState || "").split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
     throw new ForbiddenError("Parâmetro OAuth 'state' inválido ou ausente.");
   }
@@ -698,6 +699,17 @@ export function verifySignedOAuthState(params: {
   if (!claims.exp || claims.exp < nowSec) {
     throw new ForbiddenError("Sessão de autorização OAuth expirada.");
   }
+
+  return claims;
+}
+
+export function verifySignedOAuthState(params: {
+  rawState: string;
+  expectedTenantId: string;
+  expectedActorUserId: string;
+  codeVerifier: string;
+}): OAuthStateClaims {
+  const claims = decodeAndVerifyOAuthStateSignature(params.rawState);
 
   if (claims.tenantId !== params.expectedTenantId) {
     throw new ForbiddenError(
