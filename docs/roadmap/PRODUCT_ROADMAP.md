@@ -1,7 +1,7 @@
 # Roadmap Oficial do Produto & Diagnóstico Preparatório (Payment Hub)
 
-> **Baseline atual:** Final da Phase 01.1 — `origin/chore/v1-technical-consolidation` (candidata `v1.0.0-rc.1` aguardando confirmação final pós-homologação física PWA)  
-> **Regra de escopo:** As fases 2 a 8 listadas abaixo representam trabalho futuro **ainda não implementado**.
+> **Baseline atual:** Branch `feat/payment-hub-core` (Phase `02.2.2` concluída em Staging — migration `000016` aplicada, Worker `16b62704-9b41-4172-975e-816c0340a062` / `5c35de2` publicado; base anterior `origin/chore/v1-technical-consolidation` `v1.0.0-rc.1` aguardando homologação física PWA para tag).  
+> **Regra de escopo:** As subfases `02.3`–`02.7` e as fases 3 a 8 listadas abaixo representam trabalho futuro **ainda não implementado**. Na Fase `02.2.2`, `000017` permanece deliberadamente adiada (`remote: ""`).
 
 ---
 
@@ -20,10 +20,12 @@
 - Regularização da conta QA dedicada (`qa.admin@devessent-demo.com`), aprovação integral das suítes (`143` unitários, `6/6` integração real Staging, `5` suítes QA Playwright), backup remoto no GitHub (`origin/chore/v1-technical-consolidation`) e preparação da tag candidata `v1.0.0-rc.1` (criação/publicação condicionada à homologação física PWA `TD-06` e confirmação final do proprietário).
 - Critério de entrada verificado para a Fase 2: **nenhuma vulnerabilidade crítica/alta explorável em runtime bloqueia o início do Payment Hub**; todos os novos schemas Zod da Fase 2 deverão declarar limites `.max()` explícitos em coleções (`TD-02`).
 
-### Fase 2 — DevEssent Payment Hub *(Em Andamento — Subfase `02.2` Concluída em Branch Local)*
+### Fase 2 — DevEssent Payment Hub *(Em Andamento — Stage 1 `000016` e Worker `02.2` Publicados em Staging)*
 - **`02.1` *(Concluída)*:** Auditoria técnica e financeira (`docs/payments/`), comparação de provedores e plano sequencial `02.2`–`02.7`.
-- **`02.2` *(Implementada em `feat/payment-hub-core`; migrations `000016`/`000017` aguardando autorização remota)*:** `PaymentProviderRegistry`, `PaymentProviderCapabilities` (22 flags), evolução `RetailPaymentProvider` (`testConnection()`), hardening criptográfico (`v2` + keyring + AAD 6 campos + remoção de fallback `SERVICE_ROLE_KEY`), correção de vínculo histórico `payment.connectionId`, modelo multi-conexão + `retail_payment_routing_configs` e RBAC `owner`.
-- **`02.3`–`02.7` *(Planejadas)*:** Onboarding OAuth 2.0 + PKCE e UI de conexões (`02.3`), Pix e Cartão transparentes (`02.4`), segundo provedor Pagar.me API v5 (`02.5`), conciliação de taxas/`retail_payment_refunds`/migração `zod` v4 (`TD-02`) (`02.6`) e homologação completa (`02.7`).
+- **`02.2` / `02.2.1` *(Implementada e Validada em CI Efêmero `47147799248`)*:** `PaymentProviderRegistry`, `PaymentProviderCapabilities` (22 flags), evolução `RetailPaymentProvider` (`testConnection()`), hardening criptográfico (`v2` + keyring + AAD 6 campos + remoção de fallback `SERVICE_ROLE_KEY`), vínculo histórico `payment.connectionId`, roteamento `retail_payment_routing_configs`, RBAC `owner` e arquitetura **Docker-Free + CI Efêmero PG 17**.
+- **`02.2.2` *(Concluída em Staging — 2026-12-03)*:** Gate 1 (backup lógico MVCC + Storage cifrado em `D:\DevEssent-Backups\staging\20261203-1950-5c35de2`), Gate 2 (aplicação exclusiva de `20260301000016_retail_payment_hub_core.sql` em `auebnppzxcvtaaqqlbts`), validação do Worker anterior `0b118f44`, Gate 3/Deploy do Worker `16b62704-9b41-4172-975e-816c0340a062` (`5c35de2`) com `PAYMENT_VAULT_WRITE_FORMAT=v1` e `PAYMENT_HUB_MULTICONNECTION_ENABLED=false`, e Gate 4 completo (RLS/RBAC JWT, `6/6` integração Staging, `5/5` QA Playwright). **`20260301000017_retail_payment_hub_enable_multiconnection.sql` permanecendo deliberadamente adiada para etapa apropriada da `02.3`.**
+- **`02.3` *(Próxima Subfase — pode iniciar sobre Stage 1 `000016` com `MULTICONNECTION=false`)*:** Onboarding OAuth 2.0 + PKCE, UI de conexões e roteamento por modalidade, e **Gate 5 (`000017` + habilitação gradual de `v2`/multiconexão)** apenas após comprovação completa de webhooks escopados sem ambiguidades e nova autorização do proprietário.
+- **`02.4`–`02.7` *(Planejadas)*:** Pix e Cartão transparentes (`02.4`), segundo provedor Pagar.me API v5 (`02.5`), conciliação de taxas/`retail_payment_refunds`/migração `zod` v4 (`TD-02`) (`02.6`) e homologação completa (`02.7`). *(Sem homologação comercial nem homologação física Android/iOS executadas nesta etapa.)*
 
 ### Fase 3 — DevEssent Identity Engine *(Planejada)*
 - Suporte estruturado a identidade padrão DevEssent, identidade híbrida e identidade personalizada por empresa.

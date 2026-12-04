@@ -20,14 +20,15 @@
 
 ## 2. Estado Atual do Deployment Cloudflare Workers Staging (§17)
 
-Consultado via `wrangler deployments list` e `wrangler versions list` (conta `bf89f7f990af2c019abf8e7604db760d`):
+Consultado via `wrangler deployments list` e `wrangler versions view` (conta `bf89f7f990af2c019abf8e7604db760d`):
 - **Worker:** `devessent-platform-staging`
 - **URL ativa:** `https://devessent-platform-staging.devessent.workers.dev`
-- **Versão Ativa (100% do tráfego):** Version ID `0b118f44-ce50-40d2-b8b2-28d1219b0dcb` (publicada em `2026-11-27T16:55:05.565Z` a partir do commit `e734b5d` — contém Favicon oficial, Manifesto PWA, Service Worker `2026-11-26-v1`, Final Visual Polish e Hotfix Monetário).
+- **Versão Ativa (100% do tráfego):** Version ID `16b62704-9b41-4172-975e-816c0340a062` (Deployment ID `3492a81c-c60a-4de0-bb37-3990ea5ffec6`, publicada em `2026-12-04T00:51:02.265Z` a partir do commit `5c35de2947acdf3838ea53abbde14efa2d42ab2b` — Payment Hub Core Stage 1 com flags `PAYMENT_VAULT_WRITE_FORMAT="v1"`, `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` e todos os 11 segredos preservados).
+- **Schema Staging Associado:** Migrations `20260301000001`–`20260301000016` aplicadas (`000017` deliberadamente não aplicada).
 - **Versões Anteriores para Rollback:**
-  - Imediata anterior: `60f004a3-c4e0-4c01-987c-4b0568793db8` (`2026-11-27T02:31:32.566Z`)
-  - Baseline visual anterior: `a3e1de1d-40f2-4382-a59c-0c4d74f58089` (`2026-11-26T00:06:16.859Z`, associada à `3b32263`)
-- **Limitação de rastreabilidade:** Deployments antigos exibem `Message: -` porque o script atual chama `wrangler deploy` sem `--message` contendo o commit SHA (registrado em `TECHNICAL_DEBT.md` como **TD-05**).
+  - Imediata anterior (100% compatível com `000016` em Stage 1): `0b118f44-ce50-40d2-b8b2-28d1219b0dcb` (`2026-11-27T16:55:05.565Z`, commit `e734b5d` — Favicon, Manifesto PWA, SW `2026-11-26-v1`, Final Visual Polish e Hotfix Monetário; validada pós-`000016` no Staging)
+  - Histórica anterior: `60f004a3-c4e0-4c01-987c-4b0568793db8` (`2026-11-27T02:31:32.566Z`) e `a3e1de1d-40f2-4382-a59c-0c4d74f58089` (`2026-11-26T00:06:16.859Z`, `3b32263`)
+- **Limitação de rastreabilidade:** Deployments seguem exibindo `Message: -` quando `scripts/cf-staging.ts` não passa `--message` com SHA (registrado em `TECHNICAL_DEBT.md` como **TD-05**).
 
 ---
 
@@ -136,13 +137,13 @@ O servidor PostgreSQL do Supabase Cloud Staging executa **PostgreSQL `17.11.0.01
    - **Exige cópia separada / configuração manual externa (NÃO coberto pelo `pg_dump`):** binários reais dos buckets `retail-media` e `billing-receipts` no Supabase Storage API; roles/configs gerenciadas do painel Supabase Cloud (Auth Redirect URLs, SMTP, CORS); segredos Cloudflare Workers (`PAYMENT_CREDENTIALS_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_BRIDGE_SECRET`); e URLs de webhook externas no Mercado Pago.
    - **Proibição:** nunca restaurar sobre o Staging oficial diretamente sem plano aprovado e nunca enviar dumps ao GitHub.
 
-### Ordem Oficial de Rollout em Gates (Payment Hub Phase 02.2 / 02.2.1)
-1. **Gate 0 (Pré-requisito de Homologação Real — Ephemeral CI QA):** workflow [`.github/workflows/payment-hub-migration-qa.yml`](../../.github/workflows/payment-hub-migration-qa.yml) executando com sucesso Stage 0 (`000001`–`000015`) -> Stage 1 (`000016`) -> `e734b5d` HTTP+Serviços -> App Nova `v1`/`MULTICONNECTION=false` -> Stage 2 (`000017`) -> Drill real de backup/restauração `pg_dump`/`pg_restore`. *(Alternativa futura: projeto Cloud QA dedicado caso haja slot gratuito disponível.)*
-2. **Gate 1 (Preparação Staging):** confirmar Git, executar backup lógico recuperável (`pg_dump` 17.x fora do Git), confirmar `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Worker e registrar Version ID anterior (`0b118f44-ce50-40d2-b8b2-28d1219b0dcb`).
-3. **Gate 2 (Stage 1 Expand `000016` somente):** aplicar **apenas** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado (nunca `supabase db push` cego com `000017` junto!) e comprovar saúde do Worker publicado `e734b5d`.
-4. **Gate 3 (Worker Phase 02.2 Staging):** publicar Worker com `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback seguro para `e734b5d`.
-5. **Gate 4 (Homologação Intermediária):** validar Auth, Retail, Billing SaaS, conexões existentes, histórico, PWA e criptografia antes de habilitar escritas irreversíveis (`v2`).
-6. **Gate 5 (Stage 2 Contract `000017` sob demanda):** aplicar `000017` somente após confirmação explícita de webhook escopado sem ambiguidades e nova autorização do proprietário. *(Nota de recuperação pós-`000017`: após existirem múltiplas conexões ou conexões arquivadas por estabelecimento, não se deve excluir pagamentos ou conexões históricas para recriar `UNIQUE(tenant_id)`/`UNIQUE(store_id)`; eventual contenção usa `PAYMENT_HUB_MULTICONNECTION_ENABLED=false` em modo forward-only ou restauração em projeto limpo a partir do backup pré-Gate 2.)*
+### Ordem Oficial de Rollout em Gates (Payment Hub Phase 02.2.2)
+1. **Gate 0 *(Concluído — CI Run `47147799248`)*:** workflow [`.github/workflows/payment-hub-migration-qa.yml`](../../.github/workflows/payment-hub-migration-qa.yml) validou Stage 0 (`000001`–`000015`) -> Stage 1 (`000016`) -> `e734b5d` -> App Nova `v1`/`MULTICONNECTION=false` -> Stage 2 (`000017`) -> Drill real `pg_dump`/`pg_restore`.
+2. **Gate 1 *(Concluído em `2026-12-03`)*:** snapshot consistente `REPEATABLE READ` + Storage (`11` objetos `retail-media`) + manifests gravado fora do Git e cifrado em AES-256-GCM/DPAPI em `D:\DevEssent-Backups\staging\20261203-1950-5c35de2\`, com verificação funcional prévia de `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` e registro da versão anterior `0b118f44-ce50-40d2-b8b2-28d1219b0dcb`.
+3. **Gate 2 *(Concluído em `2026-12-03`)*:** aplicada **exclusivamente** `20260301000016_retail_payment_hub_core.sql` via `--workdir` isolado em `auebnppzxcvtaaqqlbts`, seguida de auditoria completa de schema/dados e verificação positiva do Worker anterior `0b118f44` (`e734b5d`) pós-`000016`.
+4. **Gate 3 *(Concluído em `2026-12-03` / Deploy `3492a81c`)*:** publicado Worker `16b62704-9b41-4172-975e-816c0340a062` (commit `5c35de2`) mantendo `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"` (`wrangler.jsonc`), preservando rollback imediato para `0b118f44-ce50-40d2-b8b2-28d1219b0dcb`.
+5. **Gate 4 *(Concluído em `2026-12-03`)*:** homologação completa contra `https://devessent-platform-staging.devessent.workers.dev` (HTTP/PWA, chave AES-256-GCM, `400`/`413`, RLS/RBAC via JWTs reais, integridade Stage 1, `6/6` testes Staging e `5/5` suítes QA Playwright).
+6. **Gate 5 *(Deliberadamente NÃO Executado — Pendente para Subfase 02.3+)*:** `20260301000017_retail_payment_hub_enable_multiconnection.sql` permanece não aplicada (`remote: ""`). Só deverá ser aplicada após novo backup Gate pré-`000017`, comprovação de webhooks escopados sem ambiguidades na `02.3` e autorização explícita do proprietário. *(Contenção pós-`000017`: `PAYMENT_HUB_MULTICONNECTION_ENABLED=false` em modo forward-only ou restauração em projeto limpo a partir do backup cifrado.)*
 
 ---
 
@@ -152,10 +153,10 @@ O servidor PostgreSQL do Supabase Cloud Staging executa **PostgreSQL `17.11.0.01
 > **Rollback de código no Cloudflare Workers NÃO reverte alterações de banco de dados (schema ou dados).** Nunca execute rollback de versão de Worker sem validar compatibilidade com o schema atual do Supabase.
 
 ### Cenário A — Deploy com Defeito em Staging
-1. Identificar a versão anterior estável (`pnpm exec wrangler deployments list --name devessent-platform-staging`, ex.: `60f004a3-c4e0-4c01-987c-4b0568793db8`).
+1. Identificar a versão anterior estável compatível com Stage 1 (`000016`, enquanto `000017` não for aplicada e `PAYMENT_VAULT_WRITE_FORMAT=v1` permanecer ativo): `0b118f44-ce50-40d2-b8b2-28d1219b0dcb` (`e734b5d`), verificando via `pnpm exec wrangler deployments list --name devessent-platform-staging`.
 2. Executar rollback controlado no Worker:
-   `pnpm exec wrangler rollback --name devessent-platform-staging --version-id <VERSION_ID_ANTERIOR>`
-3. Validar `/api/health`, `/login` (autenticação SSR), módulos principais (`/dashboard`, `/dashboard/retail/produtos`, `/loja/...`) e compatibilidade com `/sw.js`.
+   `pnpm exec wrangler rollback --name devessent-platform-staging --version-id 0b118f44-ce50-40d2-b8b2-28d1219b0dcb`
+3. Validar `/api/health`, `/login` (autenticação SSR), módulos principais (`/dashboard`, `/dashboard/retail/produtos`, `/dashboard/retail/pagamentos`, `/admin/comercial`) e compatibilidade com `/sw.js`.
 
 ### Cenário B — Perda do Código Local
 1. Clonar repositório privado: `git clone https://github.com/hugoarimateia/devessent-platform.git`.

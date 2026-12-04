@@ -10,15 +10,27 @@ Este projeto adota **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**:
 | Identificador | Significado | Exemplo / Referência |
 |---|---|---|
 | **Versão da aplicação** | Versão semântica declarada em `package.json` / Changelog / Release | `0.1.0` → candidata `v1.0.0-rc.1` (pronta; tag aguarda confirmação final pós-homologação física) |
-| **Commit Git (Aplicação)** | Hash SHA-1 imutável da árvore de código-fonte | `e734b5d40d84cab9e178824b3e822cf3aed06255` (`e734b5d`) |
-| **Branch Consolidada Remota** | Backup remoto consolidado no GitHub | `origin/chore/v1-technical-consolidation` (Phase 01 `11e862d` + Phase 01.1) |
+| **Commit Git (Aplicação Ativa em Staging)** | Hash SHA-1 imutável do código publicado em Staging | `5c35de2947acdf3838ea53abbde14efa2d42ab2b` (`5c35de2`; código app da `02.2.2`, derivada de `e734b5d`) |
+| **Branch Consolidada Remota V1.0** | Backup remoto consolidado no GitHub (V1.0 baseline) | `origin/chore/v1-technical-consolidation` (Phase 01 `11e862d` + Phase 01.1) |
 | **Tag Git** | Marca anotada apontando para o commit exato de uma release aprovada | `v1.0.0-rc.1` (planejada; aguardando confirmação final após checklist físico PWA) |
-| **Deployment Cloudflare** | Evento de promoção de tráfego no Worker `devessent-platform-staging` | Deployment criado em `2026-11-27T16:55:05.565Z` (100% tráfego) |
-| **Version ID Cloudflare** | Identificador único do pacote imutável publicado no Workers | `0b118f44-ce50-40d2-b8b2-28d1219b0dcb` |
+| **Deployment Cloudflare Ativo** | Evento de promoção de tráfego no Worker `devessent-platform-staging` | `3492a81c-c60a-4de0-bb37-3990ea5ffec6` criado em `2026-12-04T00:51:02.265Z` (100% tráfego) |
+| **Version ID Cloudflare Ativo** | Identificador único do pacote imutável publicado no Workers | `16b62704-9b41-4172-975e-816c0340a062` (anterior rollback compatível: `0b118f44-ce50-40d2-b8b2-28d1219b0dcb`) |
 | **Versão do Service Worker** | Constante `SW_VERSION` em `public/sw.js` controlando a allowlist pública offline | `2026-11-26-v1` (cache `devessent-pwa-public-2026-11-26-v1`) |
 
 > [!NOTE]
 > A plataforma ainda **não** foi declarada como `v1.0.0` definitiva de produção. O ciclo atual prepara a Release Candidate `v1.0.0-rc.1` em **Staging**.
+
+---
+
+## [0.2.2.2 — Phase 02.2.2: Controlled Staging Rollout] · Branch `feat/payment-hub-core` *(2026-12-03)*
+
+### Aplicado e Publicado em Staging (Gates 1–4)
+- **Evidência CI Arquivada:** Run GitHub Actions `47147799248` (`86839b1`) sanitizado em `D:\DevEssent-Backups\ci-evidence\run-47147799248\sanitized-evidence-47147799248.json` (SHA-256 `4BBA2F8B...C27550A`).
+- **Gate 1 — Preflight & Backup Cifrado Fora do Git:** snapshot consistente `REPEATABLE READ` (`mvcc_repeatable_read_snapshot_00000004-0000414D-1`) via ferramentas portáteis PostgreSQL `17.12` contra Staging (`auebnppzxcvtaaqqlbts`, PG `17.11`), `7` dumps custom verificados com `pg_restore --list`, `11` objetos binários de `retail-media`, empacotado e cifrado em AES-256-GCM (`D:\DevEssent-Backups\staging\20261203-1950-5c35de2\staging-pre000016-5c35de2.tar.enc`, chave protegida por Windows DPAPI `CurrentUser` com round-trip SHA-256 verificado).
+- **Gate 2 — Migration Stage 1 Exclusiva (`000016`):** aplicada **exclusivamente** `20260301000016_retail_payment_hub_core.sql` (com fix `#variable_conflict use_column`) via `--workdir` isolado em `auebnppzxcvtaaqqlbts`. Auditoria pós-DDL confirmou delta idêntico ao CI (`36` tabelas todas com `FORCE RLS`, `278` constraints, `132` índices, `21` triggers, `33` funções, `74` políticas, backfill de `2` linhas em `retail_payment_routing_configs`, assinatura de 11 args e constraints legadas preservadas, `0` órfãos/nulos, `2/2` conexões V1 e `2/2` pagamentos `105700` centavos intactos). **`20260301000017_retail_payment_hub_enable_multiconnection.sql` permanece deliberadamente NÃO aplicada (`remote: ""`).**
+- **Compatibilidade Pós-`000016` do Worker Anterior (`0b118f44` / `e734b5d`):** login real `owner_atelie` e `platform_admin` HTTP `200`, `0` erros console/5xx e `6/6` testes reais Staging aprovados após aplicar `000016`.
+- **Gate 3 & Deploy Oficial Staging (`5c35de2` -> `16b62704-9b41-4172-975e-816c0340a062`):** validado compatibilidade funcional de `PAYMENT_CREDENTIALS_ENCRYPTION_KEY` no Cloudflare sem rotacionar ou sobrescrever segredos, gerado bundle `cf:build:staging` (`2.79 MiB` Worker / `0.80 MiB` gzip-9, `0` segredos) e publicado Worker `devessent-platform-staging` (Deployment ID `3492a81c-c60a-4de0-bb37-3990ea5ffec6`, `100%` tráfego) mantendo flags transicionais `PAYMENT_VAULT_WRITE_FORMAT="v1"` e `PAYMENT_HUB_MULTICONNECTION_ENABLED="false"`.
+- **Gate 4 — Homologação Pós-Deploy em `https://devessent-platform-staging.devessent.workers.dev`:** `/api/health`, `/login`, `/manifest.webmanifest`, `/sw.js`, `/offline` (`200`), `X-Robots-Tag: noindex, nofollow`, `pagarme` -> `400 UNSUPPORTED_PROVIDER`, payload >64 KB -> `413`, RLS/RBAC via JWTs reais no Staging (`retail_payment_connections` bloqueado diretamente, `upsert_retail_payment_routing_config` sem erro `42702`, isolamento cross-tenant, RBAC service, invariantes Stage 1 `STAGE1_SINGLE_CONNECTION_ONLY` e `STAGE1_CONNECTION_REPLACEMENT_BLOCKED`, imutabilidade/triggers/FK `ON DELETE RESTRICT`), `6/6` integração real Staging e `5/5` suítes QA Playwright (`Dashboard`, `PWA` com `0` vazamentos privados, `Final Visual Polish`, `CurrencyInput` e `Mobile & Smooth Navigation` aprovada integralmente na reexecução limpa após um timeout transitório na 1ª tentativa em swipe móvel) aprovadas com limpeza completa dos registros descartáveis.
 
 ---
 
@@ -44,9 +56,9 @@ Este projeto adota **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**:
   - Envelope versionado `v2:<keyId>:<iv>:<tag>:<ct>` com AAD canônico de 6 eixos (`tenant`, `store`, `connection`, `provider`, `environment`, `field`), suporte a keyring multi-versão, rotação (`rotateConnectionSecret`) e migração controlada legada (`migrateLegacySecretToV2`).
   - RBAC evoluído em `retail-permissions.ts` liberando `owner` (além de `platform_admin`) para conexões/roteamento da própria loja e mantendo `manager` e `staff` bloqueados de credenciais/roteamento.
   - Guarda Anti-DoS `parseBoundedJson` / `assertJsonStructureBounds` + `RateLimitService` aplicados antes do Zod em webhooks e novas Server Actions (mitigação em profundidade de `TD-02`).
-- **Migrations Expand-and-Contract Criadas (Aguardando Autorização Remota):**
-  - Stage 1 (`20260301000016_retail_payment_hub_core.sql`): aditiva, 100% compatível com o Worker publicado `e734b5d` (preserva `retail_payment_connections_tenant_id_key` / `store_id_key` e a assinatura de 11 parâmetros de `create_retail_payment_session_tx`).
-  - Stage 2 (`20260301000017_retail_payment_hub_enable_multiconnection.sql`): habilita múltiplas conexões simultâneas após atualização do Worker.
+- **Migrations Expand-and-Contract:**
+  - Stage 1 (`20260301000016_retail_payment_hub_core.sql`): aditiva, 100% compatível com o Worker anterior `e734b5d` (`0b118f44`) — **aplicada no Staging oficial em 2026-12-03 (Phase 02.2.2)**.
+  - Stage 2 (`20260301000017_retail_payment_hub_enable_multiconnection.sql`): habilita múltiplas conexões simultâneas — **validada no CI efêmero, deliberadamente NÃO aplicada no Staging oficial (`remote: ""`)**.
 - **Verificação:** `check:project`, `typecheck`, `eslint src/` (`0` erros/warnings), `169` testes unitários (`31` arquivos), `2/2` integração de contrato SQL `payment-hub-core-db.test.ts`, `6/6` integração real Staging (`billing-supabase-security.test.ts` + `retail-payments-supabase-staging.test.ts`), `build:staging`, `cf:build:staging` + `cf:verify:staging` (`2.79 MiB` Worker / `0.80 MiB` gzip-9) e `5/5` suítes QA Playwright aprovados sem alterações no Domínio Billing SaaS.
 
 ---
