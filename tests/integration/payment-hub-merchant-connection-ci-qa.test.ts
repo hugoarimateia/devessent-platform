@@ -332,7 +332,7 @@ describe.skipIf(!QA_ENABLED)(
           shipping_fee_cents: 0,
           discount_cents: 0,
           total_cents: 10000,
-          status: "paid",
+          status: "confirmed",
           payment_status: "paid",
         })
         .select("id")
@@ -466,7 +466,7 @@ describe.skipIf(!QA_ENABLED)(
         event_type: "payment",
         webhook_route_scope: "legacy_provider",
         signature_verified: true,
-        processing_status: "ignored",
+        processing_status: "ignored_duplicate",
       });
       expect(ev2Err?.code).toBe("23505");
     });
