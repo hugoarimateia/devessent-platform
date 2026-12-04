@@ -164,10 +164,11 @@ describe.skipIf(!QA_ENABLED)(
         {
           p_state_hash: "a".repeat(64),
           p_actor_user_id: ownerA.id,
-          p_tenant_id: tenantAId,
+          p_expected_tenant_id: tenantAId,
         }
       );
       expect(rpcOwnerClaimErr).not.toBeNull();
+      expect(rpcOwnerClaimErr?.code).not.toBe("PGRST202");
 
       const { error: rpcOwnerRevokeErr } = await ownerA.client.rpc(
         "mark_retail_payment_connection_revoked_tx",
@@ -214,19 +215,26 @@ describe.skipIf(!QA_ENABLED)(
         {
           p_state_hash: stateHash,
           p_actor_user_id: ownerA.id,
-          p_tenant_id: tenantAId,
+          p_expected_tenant_id: tenantAId,
         }
       );
       expect(claimErr1).toBeNull();
-      expect(firstClaim).toBeTruthy();
+      expect((firstClaim as { claimed?: boolean })?.claimed).toBe(true);
 
-      // Segunda tentativa (replay) deve ser rejeitada
-      const { error: claimErr2 } = await adminClient.rpc("claim_retail_payment_oauth_state_tx", {
-        p_state_hash: stateHash,
-        p_actor_user_id: ownerA.id,
-        p_tenant_id: tenantAId,
-      });
-      expect(claimErr2).not.toBeNull();
+      // Segunda tentativa (replay) deve ser rejeitada atomicamente
+      const { data: secondClaim, error: claimErr2 } = await adminClient.rpc(
+        "claim_retail_payment_oauth_state_tx",
+        {
+          p_state_hash: stateHash,
+          p_actor_user_id: ownerA.id,
+          p_expected_tenant_id: tenantAId,
+        }
+      );
+      expect(claimErr2).toBeNull();
+      expect((secondClaim as { claimed?: boolean })?.claimed).toBe(false);
+      expect((secondClaim as { reason?: string })?.reason).toBe(
+        "OAUTH_STATE_ALREADY_CONSUMED"
+      );
 
       // Criar conexão OAuth via service_role e testar public_id imutável
       const connId = randomUUID();
@@ -317,6 +325,7 @@ describe.skipIf(!QA_ENABLED)(
           public_token_hash: "a".repeat(64),
           customer_name: "Comprador QA",
           customer_phone: "11999990000",
+          delivery_mode: "pickup",
           channel: "storefront",
           currency: "BRL",
           subtotal_cents: 10000,
